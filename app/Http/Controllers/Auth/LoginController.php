@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\Usuario;
+use App\Support\UsuariosDemo;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -19,7 +21,15 @@ class LoginController extends Controller
 
     public function mostrarFormulario(): View
     {
-        return view('auth.login');
+        $demo = UsuariosDemo::paraLogin();
+
+        return view('auth.login', [
+            'usuariosDemo' => $demo,
+            'qrDemo' => $demo->isNotEmpty() ? UsuariosDemo::qr() : null,
+            'secretoDemo' => $demo->isNotEmpty() ? UsuariosDemo::secretoLegible() : null,
+            // La entrada directa del portal solo existe en `local`.
+            'pacienteDemo' => Route::has('portal.entrar-local') && $demo->isNotEmpty(),
+        ]);
     }
 
     public function login(Request $request): RedirectResponse

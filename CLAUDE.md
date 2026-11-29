@@ -44,6 +44,17 @@ All demo users except `admin` use password `demo1234`; each lands on the panel i
 role allows. All of them, `admin` included, ask for a second-factor code generated from
 the public demo secret (see Authentication).
 
+**The staff login offers them** in a collapsed panel (`App\Support\UsuariosDemo`,
+`config/demo.php`): the demo QR, one «Entrar» button per account (a plain POST to `/login`
+with its credentials, so it still goes through the rate limit and the code) and, in `local`,
+a link to María García's portal. Publishing a password on a public page is only acceptable
+for a demo account, so being listed in `demo.usuarios` is not enough: the account must
+exist, be active and **hold the public demo secret**, which only `DemoSeeder` (local) gives.
+A real install, where `admin` exists without that secret, never shows anything even with
+`DEMO_LOGIN` on (the default). The listed passwords must match what the seeders set;
+`UsuariosDemoLoginTest` checks it. The code screen offers the QR again for a pending demo
+account.
+
 | user                  | role                            |
 | --------------------- | ------------------------------- |
 | `admin` / `admin1234` | Administrador (sees everything) |
