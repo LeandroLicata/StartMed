@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\Usuario;
+use Illuminate\Auth\SessionGuard;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -27,23 +29,41 @@ class LoginController extends Controller
         // normaliza el usuario en el login y al crearlo (ver DemoSeeder).
         $credenciales['nombreUsuario'] = mb_strtolower(trim($credenciales['nombreUsuario']));
 
-        // El EloquentUserProvider ignora la clave `password` al buscar el
-        // registro y la compara contra Usuario::getAuthPassword().
-        if (! Auth::attempt($credenciales)) {
+        // `validate` y no `attempt`: comprueba la contrasena sin iniciar
+        // sesion, porque con segundo factor la sesion se abre recien despues
+        // del codigo. El EloquentUserProvider ignora la clave `password` al
+        // buscar el registro y la compara contra Usuario::getAuthPassword().
+        /** @var SessionGuard $guard */
+        $guard = Auth::guard('web');
+
+        if (! $guard->validate($credenciales)) {
             throw ValidationException::withMessages([
                 'nombreUsuario' => 'Las credenciales no coinciden con nuestros registros.',
             ]);
         }
 
-        if (Auth::user()->estaDadoDeBaja()) {
-            Auth::logout();
-            $request->session()->invalidate();
+        /** @var Usuario $usuario */
+        $usuario = $guard->getLastAttempted();
 
+        if ($usuario->estaDadoDeBaja()) {
             throw ValidationException::withMessages([
                 'nombreUsuario' => 'Este usuario esta dado de baja.',
             ]);
         }
 
+        if ($usuario->tieneDobleFactor()) {
+            // Id nuevo de sesion ya en este paso: el estado "contrasena correcta"
+            // vale algo y no tiene que quedar atado a un id que se conocia antes.
+            $request->session()->regenerate();
+            $request->session()->put(DobleFactorController::SESION, [
+                'idUsuario' => $usuario->idUsuario,
+                'expira' => now()->addMinutes(config('doble_factor.minutos_pendiente'))->getTimestamp(),
+            ]);
+
+            return redirect()->route('login.doble-factor');
+        }
+
+        $guard->login($usuario);
         $request->session()->regenerate();
 
         // La ruta inicial depende del rol, la resuelve el punto de entrada.

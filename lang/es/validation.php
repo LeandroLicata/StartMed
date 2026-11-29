@@ -53,5 +53,6 @@ return [
     'attributes' => [
         'archivoResultadoEstudio' => 'archivo del resultado',
         'archivoHisopadoSarm' => 'archivo del hisopado',
+        'codigo' => 'código',
     ],
 ];

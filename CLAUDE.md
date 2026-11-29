@@ -41,7 +41,8 @@ is not running). Delete it or restart `npm run dev`. Verifying a page by curl af
 ### Seed users
 
 All demo users except `admin` use password `demo1234`; each lands on the panel its
-role allows.
+role allows. All of them, `admin` included, ask for a second-factor code generated from
+the public demo secret (see Authentication).
 
 | user                  | role                            |
 | --------------------- | ------------------------------- |
@@ -272,6 +273,34 @@ table. `config/auth.php`: guard `web` → provider `usuarios` (eloquent) → mod
 hashes on assignment; `getRememberTokenName()` returns `null` (no remember_token column,
 so "remember me" is disabled). Login is by `nombreUsuario` with `throttle:6,1`, and
 `LoginController` rejects users whose `fechaBajaUsuario` is set.
+
+**Staff login has an optional second factor: TOTP from an authenticator app**
+(`App\Support\DobleFactor`, `Auth\DobleFactorController`, `pragmarx/google2fa`, config
+`config/doble_factor.php`). Three nullable columns on `Usuario`:
+`secretoDobleFactorUsuario` (cast `encrypted`), `fechaConfirmacionDobleFactorUsuario` (the
+factor is active only when set) and `codigosRecuperacionDobleFactorUsuario`
+(`encrypted:array`). They are not fillable and are in `Auditor::RESERVADOS`. A user without
+a confirmed secret logs in as before. With one, `LoginController` checks the password with
+`Auth::validate()` (no session yet), stores the pending user in the session
+(`DobleFactorController::SESION`, 5 min) and redirects to `/login/codigo`; the guard's
+session opens only after a valid code. Decisions that are deliberate:
+
+- **A code is spent once used** (`Cache::add` per user and time step, atomic), and 5 wrong
+  codes lock that user's second step for 15 min (`RateLimiter`, per user). The route's own
+  limit is the named `login-codigo` (per IP), **not `throttle:6,1`**: that form uses one
+  key per IP for every route that carries it, so the password and the codes shared a quota.
+- **Demo accounts share a public secret** (`doble_factor.secreto_demo`, default in the
+  config). `DemoSeeder` (local only) gives it to `admin`, `gonzalez`, `perez`, `lopez` and
+  `ramos`, **never to `panel`**, which is a real account. Anyone who scans its QR can log in
+  to the demo; their password is public anyway. An account is "demo" because its secret
+  equals that value (`DobleFactor::esCuentaDemo()`), so it skips the per-user lock and the
+  replay check: they protect nothing there, and in a presentation they would make the
+  audience lock each other out. The E2E helper computes the code from the same secret.
+- Rotating `APP_KEY` without re-encrypting makes every secret unreadable: users would have
+  to enable the factor again.
+
+Enrolment (QR, first-code confirmation, recovery codes) and making it mandatory are not
+built yet: today only seeded demo accounts have the factor.
 
 **Patients authenticate through a second guard, `paciente`**, which authenticates a
 `Persona` directly (provider `pacientes`; `Persona` implements `Authenticatable`, no

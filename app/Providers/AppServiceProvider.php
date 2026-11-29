@@ -88,6 +88,14 @@ class AppServiceProvider extends ServiceProvider
         });
 
         /*
+         * Segundo paso del login, por IP. Con nombre propio y no `throttle:6,1`:
+         * ese formato usa una sola clave por IP para todas las rutas que lo
+         * llevan, asi que la contrasena y los codigos gastaban el mismo cupo.
+         * El bloqueo por usuario lo lleva App\Support\DobleFactor.
+         */
+        RateLimiter::for('login-codigo', fn (Request $request) => Limit::perMinute(10)->by('login-codigo:'.$request->ip()));
+
+        /*
          * Brevo no viene como transporte nativo de Laravel; Symfony si lo
          * trae. Va por la API (`brevo+api`, HTTPS 443) y no por SMTP porque el
          * plan free de Render bloquea los puertos SMTP salientes.

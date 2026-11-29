@@ -25,3 +25,5 @@ Archivos (resultados de estudios y del hisopado): se suben en PDF, JPG o PNG de 
 Las acciones destructivas (cancelar, dar de baja, reemplazar un archivo) piden confirmación en un cuadro antes de hacerse. Casi nada se borra: lo que se da de baja se puede reactivar.
 
 Si un formulario quedó abierto mucho tiempo, al enviarlo puede aparecer el aviso de que la página venció por seguridad: hay que volver a intentarlo. La contraseña no se recupera por email: la cambia un administrador desde Usuarios.
+
+Algunos usuarios tienen verificación en dos pasos: después de la contraseña, el sistema pide el código de 6 dígitos que muestra la app autenticadora del celular (Google Authenticator, Microsoft Authenticator u otra). El código cambia cada 30 segundos y cada uno sirve una sola vez. Si no entra, hay que tipear el que se ve en ese momento y revisar que el celular tenga la hora bien; después de varios códigos incorrectos se bloquea unos minutos. Las cuentas de demostración usan un código compartido que se obtiene escaneando el QR de la demo.

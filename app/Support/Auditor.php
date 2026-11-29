@@ -30,7 +30,11 @@ final class Auditor
      * Nunca se guardan, ni siquiera hasheados: un registro de auditoria no es
      * lugar para credenciales.
      */
-    private const RESERVADOS = ['passwordUsuario', 'password', 'password_confirmation'];
+    private const RESERVADOS = [
+        'passwordUsuario', 'password', 'password_confirmation',
+        // El secreto TOTP y los codigos de recuperacion tambien son credenciales.
+        'secretoDobleFactorUsuario', 'codigosRecuperacionDobleFactorUsuario',
+    ];
 
     /**
      * @param  array<string, array{antes: mixed, despues: mixed}>  $cambios

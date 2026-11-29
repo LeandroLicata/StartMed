@@ -15,6 +15,7 @@ use App\Models\Usuario;
 use Database\Seeders\DemoSeeder;
 use Database\Seeders\ExpedienteSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
 class AnestesistaCrudTest extends TestCase
@@ -96,6 +97,11 @@ class AnestesistaCrudTest extends TestCase
         $this->post('/login', [
             'nombreUsuario' => 'ramos',
             'password' => 'demo1234',
+        ])->assertRedirect(route('login.doble-factor'));
+
+        // Las cuentas demo piden el codigo del secreto publico de la demo.
+        $this->post(route('login.doble-factor'), [
+            'codigo' => (new Google2FA)->getCurrentOtp(config('doble_factor.secreto_demo')),
         ])->assertRedirect(route('inicio'));
 
         $this->assertAuthenticatedAs($this->usuario('ramos'));
