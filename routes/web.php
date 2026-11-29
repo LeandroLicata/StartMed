@@ -51,11 +51,11 @@ Route::get('/', function () {
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'mostrarFormulario'])->name('login');
-    Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:6,1');
+    Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:login');
 
     // Segundo paso: el codigo de la app autenticadora. `guest` porque la
-    // sesion del guard se abre recien con el codigo correcto. El throttle es
-    // por IP; DobleFactor suma un bloqueo por usuario.
+    // sesion del guard se abre recien con el codigo correcto. Los limites
+    // estan explicados en AppServiceProvider (`login`, `login-codigo`).
     Route::get('/login/codigo', [DobleFactorController::class, 'mostrar'])->name('login.doble-factor');
     Route::post('/login/codigo', [DobleFactorController::class, 'verificar'])->middleware('throttle:login-codigo');
 });

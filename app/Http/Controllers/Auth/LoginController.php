@@ -8,11 +8,15 @@ use Illuminate\Auth\SessionGuard;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class LoginController extends Controller
 {
+    /** Contrasenas incorrectas seguidas por usuario + IP antes de esperar un minuto. */
+    public const INTENTOS_FALLIDOS = 5;
+
     public function mostrarFormulario(): View
     {
         return view('auth.login');
@@ -36,11 +40,30 @@ class LoginController extends Controller
         /** @var SessionGuard $guard */
         $guard = Auth::guard('web');
 
+        // Solo cuentan los intentos fallidos, por usuario + IP: mucha gente
+        // detras de la misma IP entrando bien (con la misma cuenta demo,
+        // incluso) no se bloquea entre si, y adivinar la contrasena de una
+        // cuenta sigue frenado. El tope por IP de la ruta es aparte.
+        $claveIntentos = 'login:'.$credenciales['nombreUsuario'].'|'.$request->ip();
+
+        if (RateLimiter::tooManyAttempts($claveIntentos, self::INTENTOS_FALLIDOS)) {
+            throw ValidationException::withMessages([
+                'nombreUsuario' => sprintf(
+                    'Demasiados intentos fallidos. Probá de nuevo en %d segundos.',
+                    RateLimiter::availableIn($claveIntentos),
+                ),
+            ]);
+        }
+
         if (! $guard->validate($credenciales)) {
+            RateLimiter::hit($claveIntentos, 60);
+
             throw ValidationException::withMessages([
                 'nombreUsuario' => 'Las credenciales no coinciden con nuestros registros.',
             ]);
         }
+
+        RateLimiter::clear($claveIntentos);
 
         /** @var Usuario $usuario */
         $usuario = $guard->getLastAttempted();

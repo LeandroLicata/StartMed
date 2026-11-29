@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 // Cache de cookies de sesión por usuario (en memoria y en archivo temporal) para
-// sobrevivir reinicios de worker y evitar disparar `throttle:6,1` en POST /login.
+// sobrevivir reinicios de worker y no repetir el login (con su código TOTP) en cada test.
 const ARCHIVO_SESIONES = path.join(os.tmpdir(), 'startmed-e2e-sessions.json');
 const sesionesStaff = cargarSesiones();
 

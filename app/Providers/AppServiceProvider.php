@@ -88,12 +88,25 @@ class AppServiceProvider extends ServiceProvider
         });
 
         /*
-         * Segundo paso del login, por IP. Con nombre propio y no `throttle:6,1`:
-         * ese formato usa una sola clave por IP para todas las rutas que lo
-         * llevan, asi que la contrasena y los codigos gastaban el mismo cupo.
-         * El bloqueo por usuario lo lleva App\Support\DobleFactor.
+         * Login del staff. Con nombre propio y no `throttle:6,1`: ese formato
+         * usa una sola clave por IP para todas las rutas que lo llevan, y un
+         * tope bajo por IP rompe cualquier lugar donde mucha gente sale por la
+         * misma IP publica (el wifi del hospital, el publico de una demo):
+         * entre todos podian iniciar sesion 6 veces por minuto.
+         *
+         * Lo que frena adivinar contrasenas no esta aca sino en
+         * LoginController (intentos fallidos por usuario + IP) y en
+         * App\Support\DobleFactor (codigos incorrectos por usuario). Estos
+         * topes por IP son generosos: solo cortan una rafaga automatizada.
          */
-        RateLimiter::for('login-codigo', fn (Request $request) => Limit::perMinute(10)->by('login-codigo:'.$request->ip()));
+        RateLimiter::for('login', fn (Request $request) => Limit::perMinute(60)->by('login:'.$request->ip()));
+
+        // Segundo paso: por sesion, que es quien tiene el paso pendiente (y
+        // llegar a tenerlo exige la contrasena), mas el mismo tope por IP.
+        RateLimiter::for('login-codigo', fn (Request $request) => [
+            Limit::perMinute(10)->by('login-codigo:sesion:'.$request->session()->getId()),
+            Limit::perMinute(60)->by('login-codigo:ip:'.$request->ip()),
+        ]);
 
         /*
          * Brevo no viene como transporte nativo de Laravel; Symfony si lo

@@ -271,8 +271,17 @@ table. `config/auth.php`: guard `web` → provider `usuarios` (eloquent) → mod
 `Usuario` (extends `Authenticatable`) bridges the custom schema to the guard:
 `getAuthPassword()` returns `passwordUsuario`; the `'passwordUsuario' => 'hashed'` cast
 hashes on assignment; `getRememberTokenName()` returns `null` (no remember_token column,
-so "remember me" is disabled). Login is by `nombreUsuario` with `throttle:6,1`, and
-`LoginController` rejects users whose `fechaBajaUsuario` is set.
+so "remember me" is disabled). Login is by `nombreUsuario`, and `LoginController`
+rejects users whose `fechaBajaUsuario` is set.
+
+**Login rate limits count failures per account, not requests per IP.** `LoginController`
+allows 5 wrong passwords per `nombreUsuario` + IP (`RateLimiter`, 1 min) and clears the
+counter on a correct one; the route's named limiter `login` is only a generous per-IP flood
+guard (60/min), and `login-codigo` limits per session plus the same per-IP cap. It used to
+be `throttle:6,1`, which broke wherever many people share one public IP (the hospital's
+wifi, the audience of a demo): together they could log in 6 times a minute. That form also
+uses **one key per IP for every route that carries it**, so unrelated routes drained each
+other's quota. Do not go back to it for login.
 
 **Staff login has an optional second factor: TOTP from an authenticator app**
 (`App\Support\DobleFactor`, `Auth\DobleFactorController`, `pragmarx/google2fa`, config
@@ -287,8 +296,7 @@ session opens only after a valid code. Decisions that are deliberate:
 
 - **A code is spent once used** (`Cache::add` per user and time step, atomic), and 5 wrong
   codes lock that user's second step for 15 min (`RateLimiter`, per user). The route's own
-  limit is the named `login-codigo` (per IP), **not `throttle:6,1`**: that form uses one
-  key per IP for every route that carries it, so the password and the codes shared a quota.
+  limit is the named `login-codigo` (see the rate limits above).
 - **Demo accounts share a public secret** (`doble_factor.secreto_demo`, default in the
   config). `DemoSeeder` (local only) gives it to `admin`, `gonzalez`, `perez`, `lopez` and
   `ramos`, **never to `panel`**, which is a real account. Anyone who scans its QR can log in
