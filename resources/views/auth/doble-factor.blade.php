@@ -14,14 +14,15 @@
         @csrf
 
         {{-- one-time-code: el navegador y el gestor de contrasenas lo
-             reconocen como codigo de verificacion y no lo guardan. --}}
+             reconocen como codigo de verificacion y no lo guardan. Sin
+             inputmode numerico: los codigos de recuperacion llevan letras. --}}
         <x-input
             nombre="codigo"
             etiqueta="Código"
-            inputmode="numeric"
             autocomplete="one-time-code"
-            maxlength="7"
+            maxlength="20"
             placeholder="123456"
+            ayuda="¿Perdiste el celular? Tipeá uno de tus códigos de recuperación."
             autofocus
             requerido
         />

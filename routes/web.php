@@ -30,6 +30,7 @@ use App\Http\Controllers\Portal\EstudioController as PortalEstudioController;
 use App\Http\Controllers\Portal\PerfilController as PortalPerfilController;
 use App\Http\Controllers\Portal\PreanestesicaController as PortalPreanestesicaController;
 use App\Http\Controllers\PortalPacienteController;
+use App\Http\Controllers\SeguridadController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -63,6 +64,16 @@ Route::middleware('guest')->group(function () {
 // nombra el suyo para no depender de cual quedo como guard por defecto.
 Route::middleware('auth:web')->group(function () {
     Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
+
+    // Seguridad de la propia cuenta (segundo factor). Sin `rol:`: es de cada
+    // usuario, no de una seccion.
+    Route::prefix('cuenta/seguridad')->name('seguridad')->controller(SeguridadController::class)->group(function () {
+        Route::get('/', 'mostrar');
+        Route::post('/doble-factor', 'iniciar')->name('.iniciar');
+        Route::post('/doble-factor/confirmar', 'confirmar')->name('.confirmar');
+        Route::post('/doble-factor/codigos', 'regenerarCodigos')->name('.codigos');
+        Route::delete('/doble-factor', 'desactivar')->name('.desactivar');
+    });
 
     // Asistente de uso: le explica a cada rol como se usa el sistema. No ve
     // datos del sistema; ver App\Support\Asistente\InstruccionesAsistente.

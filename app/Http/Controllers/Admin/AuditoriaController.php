@@ -45,7 +45,7 @@ class AuditoriaController extends Controller
                 ->mapWithKeys(fn (Usuario $u) => [$u->idUsuario => $this->comoSeLlama($u)])
                 ->all(),
             'acciones' => array_combine(
-                $acciones = [Auditor::ALTA, Auditor::EDICION, Auditor::BAJA, Auditor::REACTIVACION, Auditor::CLAVE],
+                $acciones = [Auditor::ALTA, Auditor::EDICION, Auditor::BAJA, Auditor::REACTIVACION, Auditor::CLAVE, Auditor::DOBLE_FACTOR],
                 array_map(ucfirst(...), $acciones),
             ),
             // Solo las tablas que ya tienen movimientos: un desplegable con las

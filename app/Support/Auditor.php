@@ -27,6 +27,13 @@ final class Auditor
     public const CLAVE = 'cambio de contraseña';
 
     /**
+     * Activar, desactivar o renovar codigos del segundo factor. A diferencia
+     * del resto, lo hace cada usuario sobre su propia cuenta, no un
+     * administrador: igual se registra porque es un cambio de seguridad.
+     */
+    public const DOBLE_FACTOR = 'segundo factor';
+
+    /**
      * Nunca se guardan, ni siquiera hasheados: un registro de auditoria no es
      * lugar para credenciales.
      */

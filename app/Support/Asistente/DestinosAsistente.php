@@ -34,6 +34,7 @@ final class DestinosAsistente
         '/cirugias/nueva' => 'Nueva cirugía',
         '/pacientes/nuevo' => 'Nuevo paciente',
         '/portal/ingresar' => 'Ingresar al portal',
+        '/cuenta/seguridad' => 'Seguridad',
     ];
 
     /**

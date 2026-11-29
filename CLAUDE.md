@@ -299,8 +299,24 @@ session opens only after a valid code. Decisions that are deliberate:
 - Rotating `APP_KEY` without re-encrypting makes every secret unreadable: users would have
   to enable the factor again.
 
-Enrolment (QR, first-code confirmation, recovery codes) and making it mandatory are not
-built yet: today only seeded demo accounts have the factor.
+**Each user enables it from «Seguridad»** (`/cuenta/seguridad`, `SeguridadController`, the
+shield button in the `layouts/app` header; no `rol:`, it is the user's own account).
+Enabling is two steps on purpose: `iniciar` (asks the password) saves a new secret
+**unconfirmed** and the page shows its QR, `confirmar` activates it with the first code. A
+badly scanned QR therefore never locks anyone out, because an unconfirmed secret does not
+make the login ask for a code. The QR is an inline SVG built server-side
+(`bacon/bacon-qr-code`), never an image from an external QR service, since it carries the
+secret. Confirming hands out 8 recovery codes **once**, through a flash
+(`SeguridadController::CODIGOS`): the column stores only their SHA-256 (random 10-char codes,
+so no slow hash is needed), so they cannot be shown again, only regenerated (password). On
+`/login/codigo` an input with letters is treated as a recovery code, spent under
+`lockForUpdate`. Disabling asks the password; cancelling a half-done activation does not.
+Demo accounts cannot change their factor here (`'demo'` validation error): someone in the
+audience would replace the shared secret with their own phone's.
+
+Enabling, disabling and regenerating codes are audited (`Auditor::DOBLE_FACTOR`), even though
+the user acts on their own account and not as an administrator: they are security changes.
+Still missing: an admin resetting a user's factor, and deciding whether it is mandatory.
 
 **Patients authenticate through a second guard, `paciente`**, which authenticates a
 `Persona` directly (provider `pacientes`; `Persona` implements `Authenticatable`, no
@@ -488,7 +504,8 @@ use `@extends` / `@section('contenido')`.
 users are created. It is no longer the *only* place that writes — creating and
 rescheduling surgeries writes too (`CirugiaCreacionController`,
 `ReprogramarCirugiaService`) — but those paths do **not** go through `Auditor`, so the
-audit trail currently covers administration only.
+audit trail currently covers administration only, plus each user's changes to their own
+second factor.
 
 **One door for the catalogs, a section for each module.** The sidebar carries an
 `Administración` group (items declared in `App\Support\Navegacion::SECCIONES`, drawn by

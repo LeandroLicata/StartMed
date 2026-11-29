@@ -47,7 +47,14 @@ class DobleFactorController extends Controller
             return $this->volverAlLogin($request, 'Demasiados códigos incorrectos. Esperá unos minutos e ingresá de nuevo.');
         }
 
-        if (! DobleFactor::verificar($usuario, $datos['codigo'])) {
+        // Un codigo con letras es de recuperacion: los de la app son 6 digitos.
+        $deRecuperacion = ! DobleFactor::esCodigoDeApp($datos['codigo']);
+
+        $valido = $deRecuperacion
+            ? DobleFactor::usarCodigoRecuperacion($usuario, $datos['codigo'])
+            : DobleFactor::verificar($usuario, $datos['codigo']);
+
+        if (! $valido) {
             DobleFactor::registrarFallo($usuario);
 
             throw ValidationException::withMessages([
@@ -61,7 +68,18 @@ class DobleFactorController extends Controller
         Auth::guard('web')->login($usuario);
         $request->session()->regenerate();
 
-        return redirect()->intended(route('inicio'));
+        $respuesta = redirect()->intended(route('inicio'));
+
+        if ($deRecuperacion) {
+            // Si entro con uno de estos, probablemente perdio el celular: que
+            // sepa cuantos le quedan y donde volver a configurar la app.
+            $respuesta->with('aviso', sprintf(
+                'Entraste con un código de recuperación. Te quedan %d. Si cambiaste de celular, volvé a configurar la app desde «Seguridad».',
+                DobleFactor::codigosRestantes($usuario),
+            ));
+        }
+
+        return $respuesta;
     }
 
     /**

@@ -14,6 +14,7 @@ return [
     'array' => 'El campo :attribute tiene que ser una lista.',
     'boolean' => 'El campo :attribute tiene que ser verdadero o falso.',
     'confirmed' => 'La confirmación de :attribute no coincide.',
+    'current_password' => 'La contraseña no es correcta.',
     'date' => 'El campo :attribute no es una fecha válida.',
     'different' => 'Los campos :attribute y :other tienen que ser distintos.',
     'digits_between' => 'El campo :attribute tiene que tener entre :min y :max dígitos.',
