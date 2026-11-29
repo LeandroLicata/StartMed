@@ -254,6 +254,54 @@
                 </x-boton>
             </form>
         </x-tarjeta>
+
+        @php($esDemo = \App\Support\DobleFactor::esCuentaDemo($usuario))
+
+        <x-tarjeta titulo="Verificación en dos pasos" icono="shield" class="mt-6 max-w-3xl">
+            <div class="space-y-4 text-sm text-hu-gris">
+                @if ($esDemo)
+                    <p>
+                        <x-estado tono="exito" icono="check_circle">Activa</x-estado>
+                        Cuenta de demostración: usa el código compartido de la demo y no se restablece.
+                    </p>
+                @elseif ($usuario->tieneDobleFactor())
+                    <p>
+                        <x-estado tono="exito" icono="check_circle">Activa</x-estado>
+                        desde el {{ $usuario->fechaConfirmacionDobleFactorUsuario->format('d/m/Y') }}.
+                        Le quedan {{ \App\Support\DobleFactor::codigosRestantes($usuario) }} códigos de recuperación.
+                    </p>
+                @elseif ($usuario->secretoDobleFactorUsuario !== null)
+                    <p>
+                        <x-estado tono="aviso">A medio activar</x-estado>
+                        Generó el QR pero todavía no lo confirmó: el login no le pide código.
+                    </p>
+                @else
+                    <p>
+                        <x-estado tono="neutro">Desactivada</x-estado>
+                        La persona la activa desde «Seguridad», con su celular.
+                    </p>
+                @endif
+
+                @if ($usuario->secretoDobleFactorUsuario !== null && ! $esDemo && ! $usuario->is(auth()->user()))
+                    <p class="text-xs text-hu-gris-medio">
+                        Si perdió el celular y los códigos de recuperación, restablecerla le permite entrar solo con la
+                        contraseña. Antes, confirmá por otro medio que es esa persona quien lo pide.
+                    </p>
+
+                    <form
+                        method="POST"
+                        action="{{ route('admin.usuarios.doble-factor', $usuario) }}"
+                        data-confirmar-titulo="Restablecer la verificación de «{{ $usuario->nombreUsuario }}»"
+                        data-confirmar="Va a poder entrar solo con la contraseña hasta que la active de nuevo desde «Seguridad»."
+                        data-confirmar-accion="Restablecer"
+                    >
+                        @csrf
+                        @method('DELETE')
+                        <x-boton variante="peligro" icono="restart_alt">Restablecer</x-boton>
+                    </form>
+                @endif
+            </div>
+        </x-tarjeta>
     @endunless
 
 @endsection

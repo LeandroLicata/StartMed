@@ -316,7 +316,12 @@ audience would replace the shared secret with their own phone's.
 
 Enabling, disabling and regenerating codes are audited (`Auditor::DOBLE_FACTOR`), even though
 the user acts on their own account and not as an administrator: they are security changes.
-Still missing: an admin resetting a user's factor, and deciding whether it is mandatory.
+**An admin resets someone else's factor** from the user's edit screen
+(`DELETE /admin/usuarios/{usuario}/doble-factor`, `UsuarioController::restablecerDobleFactor`),
+for whoever lost both the phone and the recovery codes: it clears the three columns and the
+per-user lock (`DobleFactor::quitar()`, shared with «Seguridad») and is audited. Not on their
+own account (that would skip the password «Seguridad» asks for) and not on a demo account.
+Whether the factor is mandatory for staff is still an open decision.
 
 **Patients authenticate through a second guard, `paciente`**, which authenticates a
 `Persona` directly (provider `pacientes`; `Persona` implements `Authenticatable`, no

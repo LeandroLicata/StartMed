@@ -131,11 +131,7 @@ class SeguridadController extends Controller
             $request->validate(['password' => ['required', 'current_password:web']]);
         }
 
-        $usuario->forceFill([
-            'secretoDobleFactorUsuario' => null,
-            'fechaConfirmacionDobleFactorUsuario' => null,
-            'codigosRecuperacionDobleFactorUsuario' => null,
-        ])->save();
+        DobleFactor::quitar($usuario);
 
         if (! $estabaActivo) {
             return redirect()->route('seguridad');

@@ -174,6 +174,22 @@ final class DobleFactor
         });
     }
 
+    /**
+     * Deja la cuenta sin segundo factor: secreto, confirmacion y codigos de
+     * recuperacion. Tambien levanta un bloqueo por codigos incorrectos, que
+     * ya no tiene sentido sin secreto.
+     */
+    public static function quitar(Usuario $usuario): void
+    {
+        $usuario->forceFill([
+            'secretoDobleFactorUsuario' => null,
+            'fechaConfirmacionDobleFactorUsuario' => null,
+            'codigosRecuperacionDobleFactorUsuario' => null,
+        ])->save();
+
+        self::limpiarFallos($usuario);
+    }
+
     public static function codigosRestantes(Usuario $usuario): int
     {
         return count($usuario->codigosRecuperacionDobleFactorUsuario ?? []);

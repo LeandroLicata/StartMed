@@ -19,26 +19,26 @@ class SeguridadTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function crearUsuario(): Usuario
+    private function crearUsuario(string $nombre = 'aperez', string $rol = 'Gestor de quirófano'): Usuario
     {
         $tipoDocumento = TipoDocumento::firstOrCreate(['nombreTipoDocumento' => 'DNI']);
 
         $persona = Persona::create([
             'tipo_documento_id' => $tipoDocumento->idTipoDocumento,
-            'documento' => '30000001',
+            'documento' => (string) (30000000 + Persona::count() + 1),
             'apellidos' => 'Perez',
             'nombres' => 'Ana',
         ]);
 
         $personal = Personal::create(['idPersona' => $persona->idPersona]);
         $personal->roles()->attach(
-            Rol::firstOrCreate(['nombreRol' => 'Gestor de quirófano'])->idRol,
+            Rol::firstOrCreate(['nombreRol' => $rol])->idRol,
             ['fechaHoraAsignacionRolPersonal' => now()],
         );
 
         return Usuario::create([
             'idPersonal' => $personal->idPersonal,
-            'nombreUsuario' => 'aperez',
+            'nombreUsuario' => $nombre,
             'passwordUsuario' => 'secreto123',
         ]);
     }
@@ -242,5 +242,88 @@ class SeguridadTest extends TestCase
         $this->post(route('seguridad.codigos'), ['password' => 'secreto123'])->assertSessionHasErrors('demo');
 
         $this->assertTrue(DobleFactor::esCuentaDemo($usuario->fresh()));
+    }
+
+    public function test_el_admin_restablece_el_segundo_factor_de_quien_perdio_el_celular(): void
+    {
+        $usuario = $this->crearUsuario();
+        $this->activar($usuario);
+        $this->post('/logout');
+
+        $admin = $this->crearUsuario('admin2', 'Administrador');
+
+        $this->actingAs($admin)
+            ->get(route('admin.usuarios.edit', $usuario))
+            ->assertOk()
+            ->assertSee('Verificación en dos pasos')
+            ->assertSee('Restablecer');
+
+        $this->delete(route('admin.usuarios.doble-factor', $usuario))
+            ->assertRedirect(route('admin.usuarios.edit', $usuario))
+            ->assertSessionHas('exito');
+
+        $this->assertNull($usuario->fresh()->secretoDobleFactorUsuario);
+        $this->assertDatabaseHas('Auditoria', [
+            'idUsuario' => $admin->idUsuario,
+            'accionAuditoria' => Auditor::DOBLE_FACTOR,
+            'idRegistroAuditoria' => $usuario->idUsuario,
+        ]);
+
+        // Vuelve a entrar solo con la contrasena.
+        $this->post('/logout');
+        $this->post('/login', ['nombreUsuario' => 'aperez', 'password' => 'secreto123'])
+            ->assertRedirect(route('inicio'));
+        $this->assertAuthenticatedAs($usuario);
+    }
+
+    public function test_restablecer_levanta_el_bloqueo_por_codigos_incorrectos(): void
+    {
+        $usuario = $this->crearUsuario();
+        $this->activar($usuario);
+
+        for ($i = 0; $i < config('doble_factor.intentos'); $i++) {
+            DobleFactor::registrarFallo($usuario);
+        }
+        $this->assertTrue(DobleFactor::estaBloqueado($usuario));
+
+        $this->actingAs($this->crearUsuario('admin2', 'Administrador'))
+            ->delete(route('admin.usuarios.doble-factor', $usuario));
+
+        $this->assertFalse(DobleFactor::estaBloqueado($usuario->fresh()));
+    }
+
+    public function test_solo_el_admin_restablece(): void
+    {
+        $usuario = $this->crearUsuario();
+        $this->activar($usuario);
+
+        $otro = $this->crearUsuario('otro');
+
+        $this->actingAs($otro)
+            ->delete(route('admin.usuarios.doble-factor', $usuario))
+            ->assertForbidden();
+
+        $this->assertTrue($usuario->fresh()->tieneDobleFactor());
+    }
+
+    public function test_el_admin_no_restablece_el_suyo_ni_el_de_una_cuenta_demo(): void
+    {
+        $admin = $this->crearUsuario('admin2', 'Administrador');
+        $this->activar($admin);
+
+        $this->actingAs($admin)
+            ->delete(route('admin.usuarios.doble-factor', $admin))
+            ->assertSessionHas('error');
+        $this->assertTrue($admin->fresh()->tieneDobleFactor());
+
+        $demo = $this->crearUsuario('demo');
+        $demo->forceFill([
+            'secretoDobleFactorUsuario' => config('doble_factor.secreto_demo'),
+            'fechaConfirmacionDobleFactorUsuario' => now(),
+        ])->save();
+
+        $this->get(route('admin.usuarios.edit', $demo))->assertOk()->assertDontSee('data-confirmar-accion="Restablecer"', false);
+        $this->delete(route('admin.usuarios.doble-factor', $demo))->assertSessionHas('error');
+        $this->assertTrue(DobleFactor::esCuentaDemo($demo->fresh()));
     }
 }
