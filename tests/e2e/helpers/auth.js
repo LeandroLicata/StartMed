@@ -45,8 +45,8 @@ export async function loginStaff(page, nombreUsuario, password) {
   }
 
   await page.goto('/login');
-  await page.locator('input[name="nombreUsuario"]').fill(nombreUsuario);
-  await page.locator('input[name="password"]').fill(password);
+  await page.locator('#nombreUsuario').fill(nombreUsuario); // por id: el panel demo tiene campos ocultos con el mismo name
+  await page.locator('#password').fill(password);
   await page.getByRole('button', { name: 'Ingresar' }).click();
 
   // Las cuentas demo tienen segundo factor con el secreto público de la demo
