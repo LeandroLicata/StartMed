@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\Usuario;
+use App\Support\UsuariosDemo;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,7 +20,14 @@ class LoginController extends Controller
 
     public function mostrarFormulario(): View
     {
-        return view('auth.login');
+        $demo = UsuariosDemo::paraLogin();
+
+        return view('auth.login', [
+            'usuariosDemo' => $demo,
+            'qrDemo' => $demo->isNotEmpty() ? UsuariosDemo::qr() : null,
+            'secretoDemo' => $demo->isNotEmpty() ? UsuariosDemo::secretoLegible() : null,
+            'pacienteDemo' => UsuariosDemo::pacientesParaPortal()->isNotEmpty(),
+        ]);
     }
 
     public function login(Request $request): RedirectResponse

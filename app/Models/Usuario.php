@@ -67,8 +67,20 @@ class Usuario extends Authenticatable
      */
     public function tieneDobleFactor(): bool
     {
-        return $this->secretoDobleFactorUsuario !== null
+        return $this->tieneSecretoDobleFactor()
             && $this->fechaConfirmacionDobleFactorUsuario !== null;
+    }
+
+    /**
+     * Si hay un secreto guardado, mirando el valor crudo de la columna: no lo
+     * descifra. Asi un secreto que no se puede descifrar (cifrado con otra
+     * APP_KEY) sigue contando como segundo factor activo: el login lo pide y
+     * no entra nadie sin codigo. Leer el secreto en si se hace solo con
+     * DobleFactor::secreto(), que no rompe la pantalla si falla.
+     */
+    public function tieneSecretoDobleFactor(): bool
+    {
+        return ($this->getAttributes()['secretoDobleFactorUsuario'] ?? null) !== null;
     }
 
     /**

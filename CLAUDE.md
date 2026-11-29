@@ -44,6 +44,45 @@ All demo users except `admin` use password `demo1234`; each lands on the panel i
 role allows. All of them, `admin` included, ask for a second-factor code generated from
 the public demo secret (see Authentication).
 
+**The staff login offers them** in a collapsed panel (`App\Support\UsuariosDemo`,
+`config/demo.php`): the demo QR, one «Entrar» button per account (a plain POST to `/login`
+with its credentials, so it still goes through the rate limit and the code) and, in `local`,
+a link to María García's portal. Publishing a password on a public page is only acceptable
+for a demo account, so being listed in `demo.usuarios` is not enough: the account must
+exist, be active and **hold the public demo secret**, which only `DemoSeeder` (local) gives.
+A real install, where `admin` exists without that secret, never shows anything even with
+`DEMO_LOGIN` on (the default). The listed passwords must match what the seeders set;
+`UsuariosDemoLoginTest` checks it. The code screen offers the QR again for a pending demo
+account.
+
+**The portal's door offers demo patients the same way** (`/portal/ingresar`, list in
+`demo.pacientes`), each with a POST to `/portal/entrar-demo/{documento}`
+(`Portal\DemoController`) that logs in without the email, also in production. A patient
+is demo only if listed **and** active, with DNI and an email at `demo.dominio_pacientes`
+(`example.com`, reserved by RFC 2606, so no real patient can have it); `DemoSeeder` sets it.
+So a real patient's DNI added to the list still cannot get in. It lives apart from
+`AccesoController` on purpose: that flow's rule (the response never depends on the DNI)
+stays untouched, and this entry only answers differently for the listed, public DNIs.
+Its limiter `portal-demo` is per IP and generous, like the staff login.
+
+**Production never seeds the demo by itself**, on purpose: `DemoSeeder` keys surgeries by
+patient + a date relative to today, so seeding on every container start would add a new
+set of surgeries each day. `php artisan demo:reiniciar` (`ReiniciarDemo`) wipes the
+database and seeds it again; it is run by hand against Render's external database before a
+presentation (README, «Preparar la demo»), shows the target host/database and asks for
+confirmation. Its test needs `DatabaseMigrations`, since `migrate:fresh` cannot run inside
+`RefreshDatabase`'s transaction. **Run it with the server's `APP_KEY`**: the second-factor
+secret is `encrypted`, so seeding with a laptop's key leaves secrets Render cannot decrypt.
+
+**An unreadable secret fails closed, never open, and never with a 500.**
+`Usuario::tieneDobleFactor()` / `tieneSecretoDobleFactor()` look at the raw column without
+decrypting, so the login still asks for a code; the secret itself is read only through
+`DobleFactor::secreto()`, which catches `DecryptException`, logs it (no value) and returns
+null, so no code matches until an admin resets it. The login page reads the demo accounts'
+secrets to build its panel, so a throw there would take the login down for everyone. Do
+not read `secretoDobleFactorUsuario` directly outside `DobleFactor`; `SecretoIlegibleTest`
+covers it.
+
 | user                  | role                            |
 | --------------------- | ------------------------------- |
 | `admin` / `admin1234` | Administrador (sees everything) |

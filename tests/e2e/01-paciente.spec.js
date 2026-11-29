@@ -39,8 +39,13 @@ test.describe('Rol: Paciente (/portal)', () => {
       );
     });
 
-    await test.step('Ingresar al portal mediante atajo local (/portal/entrar-local)', async () => {
-      await page.getByRole('link', { name: /Entrar como María García/ }).click();
+    await test.step('Ingresar al portal desde el panel de pacientes demo', async () => {
+      await page.getByText('Pacientes de demostración').click();
+      await page
+        .locator('details#demo li')
+        .filter({ hasText: '28456789' })
+        .getByRole('button', { name: 'Entrar' })
+        .click();
 
       await expect(page).toHaveURL(/\/portal$/);
       await expect(page.getByRole('heading', { name: 'Próximas cirugías' })).toBeVisible();

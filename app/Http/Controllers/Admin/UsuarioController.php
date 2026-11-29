@@ -251,7 +251,7 @@ class UsuarioController extends Controller
             return back()->with('error', 'Es una cuenta de demostración: su verificación en dos pasos es compartida y no se restablece.');
         }
 
-        if ($usuario->secretoDobleFactorUsuario === null) {
+        if (! $usuario->tieneSecretoDobleFactor()) {
             return back()->with('aviso', $usuario->nombreUsuario.' no tiene la verificación en dos pasos activa.');
         }
 

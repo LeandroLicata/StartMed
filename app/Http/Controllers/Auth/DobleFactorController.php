@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\Usuario;
 use App\Support\DobleFactor;
+use App\Support\UsuariosDemo;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -24,11 +25,20 @@ class DobleFactorController extends Controller
 
     public function mostrar(Request $request): View|RedirectResponse
     {
-        if (! $this->usuarioPendiente($request)) {
+        $usuario = $this->usuarioPendiente($request);
+
+        if (! $usuario) {
             return $this->volverAlLogin($request, 'Ingresá de nuevo con tu usuario y contraseña.');
         }
 
-        return view('auth.doble-factor');
+        // A quien entra con una cuenta demo sin haber escaneado el QR del
+        // login, se lo vuelve a ofrecer aca, donde lo necesita.
+        $esDemo = DobleFactor::esCuentaDemo($usuario);
+
+        return view('auth.doble-factor', [
+            'qrDemo' => $esDemo ? UsuariosDemo::qr() : null,
+            'secretoDemo' => $esDemo ? UsuariosDemo::secretoLegible() : null,
+        ]);
     }
 
     public function verificar(Request $request): RedirectResponse
