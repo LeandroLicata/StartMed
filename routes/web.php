@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\UsuarioController;
 use App\Http\Controllers\AgendaController;
 use App\Http\Controllers\AnestesistaController;
 use App\Http\Controllers\AsistenteController;
+use App\Http\Controllers\Auth\DobleFactorController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CirugiaController;
 use App\Http\Controllers\CirugiaCreacionController;
@@ -29,6 +30,7 @@ use App\Http\Controllers\Portal\EstudioController as PortalEstudioController;
 use App\Http\Controllers\Portal\PerfilController as PortalPerfilController;
 use App\Http\Controllers\Portal\PreanestesicaController as PortalPreanestesicaController;
 use App\Http\Controllers\PortalPacienteController;
+use App\Http\Controllers\SeguridadController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -49,13 +51,29 @@ Route::get('/', function () {
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'mostrarFormulario'])->name('login');
-    Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:6,1');
+    Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:login');
+
+    // Segundo paso: el codigo de la app autenticadora. `guest` porque la
+    // sesion del guard se abre recien con el codigo correcto. Los limites
+    // estan explicados en AppServiceProvider (`login`, `login-codigo`).
+    Route::get('/login/codigo', [DobleFactorController::class, 'mostrar'])->name('login.doble-factor');
+    Route::post('/login/codigo', [DobleFactorController::class, 'verificar'])->middleware('throttle:login-codigo');
 });
 
 // `auth:web` y no `auth` a secas: con el guard `paciente` en juego, el staff
 // nombra el suyo para no depender de cual quedo como guard por defecto.
 Route::middleware('auth:web')->group(function () {
     Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
+
+    // Seguridad de la propia cuenta (segundo factor). Sin `rol:`: es de cada
+    // usuario, no de una seccion.
+    Route::prefix('cuenta/seguridad')->name('seguridad')->controller(SeguridadController::class)->group(function () {
+        Route::get('/', 'mostrar');
+        Route::post('/doble-factor', 'iniciar')->name('.iniciar');
+        Route::post('/doble-factor/confirmar', 'confirmar')->name('.confirmar');
+        Route::post('/doble-factor/codigos', 'regenerarCodigos')->name('.codigos');
+        Route::delete('/doble-factor', 'desactivar')->name('.desactivar');
+    });
 
     // Asistente de uso: le explica a cada rol como se usa el sistema. No ve
     // datos del sistema; ver App\Support\Asistente\InstruccionesAsistente.
@@ -297,6 +315,7 @@ Route::middleware('auth:web')->group(function () {
         Route::get('usuarios/{usuario}/editar', [UsuarioController::class, 'edit'])->name('usuarios.edit');
         Route::put('usuarios/{usuario}', [UsuarioController::class, 'update'])->name('usuarios.update');
         Route::put('usuarios/{usuario}/clave', [UsuarioController::class, 'clave'])->name('usuarios.clave');
+        Route::delete('usuarios/{usuario}/doble-factor', [UsuarioController::class, 'restablecerDobleFactor'])->name('usuarios.doble-factor');
         Route::delete('usuarios/{usuario}', [UsuarioController::class, 'destroy'])->name('usuarios.destroy');
         Route::post('usuarios/{usuario}/reactivar', [UsuarioController::class, 'restore'])->name('usuarios.restore');
 

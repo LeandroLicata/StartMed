@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Http\Controllers\Auth\LoginController;
 use App\Models\Persona;
 use App\Models\Personal;
 use App\Models\Rol;
@@ -171,5 +172,71 @@ class LoginTest extends TestCase
             ->assertRedirect(route('login'));
 
         $this->assertGuest();
+    }
+
+    /**
+     * El caso de una demo o del wifi del hospital: mucha gente sale por la
+     * misma IP. Con `throttle:6,1` el septimo login del minuto daba 429.
+     */
+    public function test_muchos_logins_correctos_desde_la_misma_ip_no_se_bloquean(): void
+    {
+        $usuario = $this->crearUsuario();
+
+        for ($i = 0; $i < 20; $i++) {
+            $this->post('/login', ['nombreUsuario' => 'aperez', 'password' => 'secreto123'])
+                ->assertRedirect(route('inicio'));
+            $this->assertAuthenticatedAs($usuario);
+            $this->post('/logout');
+        }
+    }
+
+    public function test_demasiadas_contrasenas_incorrectas_bloquean_ese_usuario_un_minuto(): void
+    {
+        // Sin congelar, el mensaje dice 59 o 60 segundos segun lo que tarde el test.
+        $this->freezeTime();
+        $this->crearUsuario();
+
+        for ($i = 0; $i < LoginController::INTENTOS_FALLIDOS; $i++) {
+            $this->post('/login', ['nombreUsuario' => 'aperez', 'password' => 'incorrecta']);
+        }
+
+        // Ni con la contrasena correcta, mientras dura la espera.
+        $this->post('/login', ['nombreUsuario' => 'aperez', 'password' => 'secreto123'])
+            ->assertSessionHasErrors(['nombreUsuario' => 'Demasiados intentos fallidos. Probá de nuevo en 60 segundos.']);
+        $this->assertGuest();
+
+        $this->travel(61)->seconds();
+
+        $this->post('/login', ['nombreUsuario' => 'aperez', 'password' => 'secreto123'])
+            ->assertRedirect(route('inicio'));
+    }
+
+    public function test_un_login_correcto_pone_en_cero_los_intentos_fallidos(): void
+    {
+        $usuario = $this->crearUsuario();
+
+        for ($i = 0; $i < LoginController::INTENTOS_FALLIDOS - 1; $i++) {
+            $this->post('/login', ['nombreUsuario' => 'aperez', 'password' => 'incorrecta']);
+        }
+        $this->post('/login', ['nombreUsuario' => 'aperez', 'password' => 'secreto123']);
+        $this->post('/logout');
+
+        // Si no se hubiera limpiado, este fallo seria el que bloquea.
+        $this->post('/login', ['nombreUsuario' => 'aperez', 'password' => 'incorrecta']);
+        $this->post('/login', ['nombreUsuario' => 'aperez', 'password' => 'secreto123'])
+            ->assertRedirect(route('inicio'));
+        $this->assertAuthenticatedAs($usuario);
+    }
+
+    public function test_el_bloqueo_de_un_usuario_no_afecta_a_otro_desde_la_misma_ip(): void
+    {
+        $this->crearUsuario();
+
+        for ($i = 0; $i < LoginController::INTENTOS_FALLIDOS; $i++) {
+            $this->post('/login', ['nombreUsuario' => 'otro', 'password' => 'incorrecta']);
+        }
+
+        $this->post('/login', ['nombreUsuario' => 'aperez', 'password' => 'secreto123'])
+            ->assertRedirect(route('inicio'));
     }
 }

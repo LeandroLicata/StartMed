@@ -11,6 +11,7 @@ use App\Models\Rol;
 use App\Models\TipoDocumento;
 use App\Models\Usuario;
 use App\Support\Auditor;
+use App\Support\DobleFactor;
 use App\Support\FiltroBaja;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -228,6 +229,39 @@ class UsuarioController extends Controller
         return redirect()
             ->route('admin.usuarios.edit', $usuario)
             ->with('exito', 'Contraseña de '.$usuario->nombreUsuario.' actualizada.');
+    }
+
+    /**
+     * Para quien perdio el celular y los codigos de recuperacion: le quita el
+     * segundo factor y vuelve a entrar solo con la contrasena, hasta que lo
+     * active de nuevo desde «Seguridad». Antes de hacerlo, el administrador
+     * tiene que confirmar por otro medio que es esa persona: es justamente lo
+     * que alguien con la contrasena robada pediria.
+     */
+    public function restablecerDobleFactor(Request $request, Usuario $usuario): RedirectResponse
+    {
+        // Sobre si mismo iria sin pedir la contrasena, que «Seguridad» si pide.
+        if ($usuario->is($request->user())) {
+            return back()->with('error', 'Tu propia verificación en dos pasos se cambia desde «Seguridad».');
+        }
+
+        // El secreto de las demo es compartido: quitarselo a una dejaria esa
+        // cuenta sin codigo para todos los que estan probando el sistema.
+        if (DobleFactor::esCuentaDemo($usuario)) {
+            return back()->with('error', 'Es una cuenta de demostración: su verificación en dos pasos es compartida y no se restablece.');
+        }
+
+        if ($usuario->secretoDobleFactorUsuario === null) {
+            return back()->with('aviso', $usuario->nombreUsuario.' no tiene la verificación en dos pasos activa.');
+        }
+
+        DobleFactor::quitar($usuario);
+
+        Auditor::registrar(Auditor::DOBLE_FACTOR, $usuario, $this->comoSeLlama($usuario).': verificación en dos pasos restablecida por un administrador');
+
+        return redirect()
+            ->route('admin.usuarios.edit', $usuario)
+            ->with('exito', 'Verificación en dos pasos de '.$usuario->nombreUsuario.' restablecida. Entra solo con la contraseña hasta que la vuelva a activar desde «Seguridad».');
     }
 
     public function destroy(Request $request, Usuario $usuario): RedirectResponse

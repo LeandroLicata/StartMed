@@ -1,10 +1,11 @@
 import { expect } from '@playwright/test';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
 // Cache de cookies de sesión por usuario (en memoria y en archivo temporal) para
-// sobrevivir reinicios de worker y evitar disparar `throttle:6,1` en POST /login.
+// sobrevivir reinicios de worker y no repetir el login (con su código TOTP) en cada test.
 const ARCHIVO_SESIONES = path.join(os.tmpdir(), 'startmed-e2e-sessions.json');
 const sesionesStaff = cargarSesiones();
 
@@ -47,10 +48,43 @@ export async function loginStaff(page, nombreUsuario, password) {
   await page.locator('input[name="nombreUsuario"]').fill(nombreUsuario);
   await page.locator('input[name="password"]').fill(password);
   await page.getByRole('button', { name: 'Ingresar' }).click();
-  await expect(page).not.toHaveURL(/\/login$/);
+
+  // Las cuentas demo tienen segundo factor con el secreto público de la demo
+  // (config/doble_factor.php); los usuarios creados por los tests, no.
+  if (/\/login\/codigo$/.test(page.url())) {
+    await page.locator('input[name="codigo"]').fill(codigoTotp(SECRETO_DEMO));
+    await page.getByRole('button', { name: 'Verificar' }).click();
+  }
+
+  await expect(page).not.toHaveURL(/\/login(\/codigo)?$/);
 
   sesionesStaff.set(clave, await page.context().cookies());
   guardarSesiones();
+}
+
+// Mismo valor que config/doble_factor.php; se pisa con la misma variable de entorno.
+export const SECRETO_DEMO = process.env.DOBLE_FACTOR_SECRETO_DEMO || 'STARTMEDDEMOHUUNCUYO2FAPRUEBA234';
+
+/**
+ * Código TOTP actual (RFC 6238: SHA-1, 6 dígitos, pasos de 30 s), lo mismo que
+ * calcula la app autenticadora. Sin dependencias: son pocas líneas de crypto.
+ */
+export function codigoTotp(secretoBase32) {
+  const alfabeto = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = '';
+  for (const caracter of secretoBase32.replace(/=+$/, '').toUpperCase()) {
+    bits += alfabeto.indexOf(caracter).toString(2).padStart(5, '0');
+  }
+  const clave = Buffer.from(bits.match(/.{8}/g).map((byte) => Number.parseInt(byte, 2)));
+
+  const contador = Buffer.alloc(8);
+  contador.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 1000 / 30)));
+
+  const hmac = crypto.createHmac('sha1', clave).update(contador).digest();
+  const desplazamiento = hmac[hmac.length - 1] & 0x0f;
+  const numero = hmac.readUInt32BE(desplazamiento) & 0x7fffffff;
+
+  return String(numero % 1_000_000).padStart(6, '0');
 }
 
 /**

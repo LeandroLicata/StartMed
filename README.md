@@ -716,8 +716,11 @@ espera el guard:
 - `getRememberTokenName()` devuelve `null` (no hay columna `remember_token`, así
   que "recordarme" está deshabilitado)
 
-Se entra por `nombreUsuario`, con `throttle:6,1`, y se rechaza a los usuarios con
-`fechaBajaUsuario` seteada.
+Se entra por `nombreUsuario` y se rechaza a los usuarios con `fechaBajaUsuario` seteada.
+Se toleran 5 contraseñas incorrectas por usuario + IP por minuto (un login correcto pone el
+contador en cero), con un tope generoso por IP contra ráfagas: mucha gente detrás de la
+misma IP (el wifi del hospital, el público de una demo) puede entrar sin bloquearse. Los
+usuarios con verificación en dos pasos ingresan además el código de su app autenticadora.
 
 ---
 

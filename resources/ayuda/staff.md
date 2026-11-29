@@ -25,3 +25,7 @@ Archivos (resultados de estudios y del hisopado): se suben en PDF, JPG o PNG de 
 Las acciones destructivas (cancelar, dar de baja, reemplazar un archivo) piden confirmación en un cuadro antes de hacerse. Casi nada se borra: lo que se da de baja se puede reactivar.
 
 Si un formulario quedó abierto mucho tiempo, al enviarlo puede aparecer el aviso de que la página venció por seguridad: hay que volver a intentarlo. La contraseña no se recupera por email: la cambia un administrador desde Usuarios.
+
+Verificación en dos pasos: cada usuario la activa desde «Seguridad» (`/cuenta/seguridad`, el botón con el escudo arriba a la derecha). Pide la contraseña, muestra un QR para escanear con la app autenticadora del celular (Google Authenticator, Microsoft Authenticator u otra) y se confirma tipeando el primer código. Al activarla se muestran 8 códigos de recuperación una sola vez: hay que guardarlos, porque si se pierde el celular cada uno sirve para entrar una vez en lugar del código de la app. Desde la misma pantalla se generan códigos nuevos o se desactiva, con la contraseña.
+
+Con la verificación activa, después de la contraseña el sistema pide el código de 6 dígitos de la app. El código cambia cada 30 segundos y cada uno sirve una sola vez. Si no entra, hay que tipear el que se ve en ese momento y revisar que el celular tenga la hora bien; después de varios códigos incorrectos se bloquea unos minutos. Las cuentas de demostración usan un código compartido y no se pueden cambiar desde «Seguridad».
