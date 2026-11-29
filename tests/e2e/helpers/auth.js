@@ -63,13 +63,13 @@ export async function loginStaff(page, nombreUsuario, password) {
 }
 
 // Mismo valor que config/doble_factor.php; se pisa con la misma variable de entorno.
-const SECRETO_DEMO = process.env.DOBLE_FACTOR_SECRETO_DEMO || 'STARTMEDDEMOHUUNCUYO2FAPRUEBA234';
+export const SECRETO_DEMO = process.env.DOBLE_FACTOR_SECRETO_DEMO || 'STARTMEDDEMOHUUNCUYO2FAPRUEBA234';
 
 /**
  * Código TOTP actual (RFC 6238: SHA-1, 6 dígitos, pasos de 30 s), lo mismo que
  * calcula la app autenticadora. Sin dependencias: son pocas líneas de crypto.
  */
-function codigoTotp(secretoBase32) {
+export function codigoTotp(secretoBase32) {
   const alfabeto = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
   let bits = '';
   for (const caracter of secretoBase32.replace(/=+$/, '').toUpperCase()) {

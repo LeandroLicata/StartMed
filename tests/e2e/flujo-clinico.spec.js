@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { codigoTotp, SECRETO_DEMO } from './helpers/auth.js';
 
 test.describe('StartMed - Flujos Críticos End-to-End', () => {
 
@@ -7,6 +8,16 @@ test.describe('StartMed - Flujos Críticos End-to-End', () => {
 
     await page.fill('input[name="nombreUsuario"]', 'ramos');
     await page.fill('input[name="password"]', 'demo1234');
+    await page.click('button[type="submit"]');
+
+    // ramos es cuenta demo: con la contraseña sola no entra, pide el código.
+    await expect(page).toHaveURL(/\/login\/codigo$/);
+    await page.goto('/anestesista');
+    await expect(page).toHaveURL(/\/login$/);
+
+    // El paso pendiente sigue en la sesión: se vuelve al código sin repetir la contraseña.
+    await page.goto('/login/codigo');
+    await page.fill('input[name="codigo"]', codigoTotp(SECRETO_DEMO));
     await page.click('button[type="submit"]');
 
     await expect(page).toHaveURL(/\/anestesista/);
