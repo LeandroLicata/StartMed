@@ -9,7 +9,12 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Collection;
 
 #[Fillable(['idPersonal', 'nombreUsuario', 'passwordUsuario', 'fechaBajaUsuario'])]
-#[Hidden(['passwordUsuario'])]
+/*
+ * Las columnas del segundo factor no son fillable a proposito: se escriben
+ * solo con forceFill desde el flujo de activacion (y DemoSeeder), nunca desde
+ * un formulario.
+ */
+#[Hidden(['passwordUsuario', 'secretoDobleFactorUsuario', 'codigosRecuperacionDobleFactorUsuario'])]
 class Usuario extends Authenticatable
 {
     protected $table = 'Usuario';
@@ -26,6 +31,11 @@ class Usuario extends Authenticatable
         return [
             'passwordUsuario' => 'hashed',
             'fechaBajaUsuario' => 'datetime',
+            // Cifrados con APP_KEY: quien lea la base no puede generar codigos.
+            // Rotar APP_KEY sin re-cifrar obliga a reactivar el segundo factor.
+            'secretoDobleFactorUsuario' => 'encrypted',
+            'fechaConfirmacionDobleFactorUsuario' => 'datetime',
+            'codigosRecuperacionDobleFactorUsuario' => 'encrypted:array',
         ];
     }
 
@@ -49,6 +59,28 @@ class Usuario extends Authenticatable
     public function estaDadoDeBaja(): bool
     {
         return $this->fechaBajaUsuario !== null;
+    }
+
+    /**
+     * Si el login le pide el codigo de la app autenticadora. Un secreto sin
+     * confirmar no cuenta: es una activacion a medio hacer.
+     */
+    public function tieneDobleFactor(): bool
+    {
+        return $this->tieneSecretoDobleFactor()
+            && $this->fechaConfirmacionDobleFactorUsuario !== null;
+    }
+
+    /**
+     * Si hay un secreto guardado, mirando el valor crudo de la columna: no lo
+     * descifra. Asi un secreto que no se puede descifrar (cifrado con otra
+     * APP_KEY) sigue contando como segundo factor activo: el login lo pide y
+     * no entra nadie sin codigo. Leer el secreto en si se hace solo con
+     * DobleFactor::secreto(), que no rompe la pantalla si falla.
+     */
+    public function tieneSecretoDobleFactor(): bool
+    {
+        return ($this->getAttributes()['secretoDobleFactorUsuario'] ?? null) !== null;
     }
 
     /**

@@ -112,6 +112,10 @@
                             <x-icono nombre="person" class="text-xl" relleno />
                         </span>
 
+                        <x-boton variante="fantasma" icono="shield" :href="route('seguridad')" class="px-3" title="Seguridad de la cuenta">
+                            <span class="sr-only sm:not-sr-only">Seguridad</span>
+                        </x-boton>
+
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf
                             <x-boton variante="fantasma" icono="logout" class="px-3">

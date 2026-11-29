@@ -47,17 +47,48 @@
 
             <div class="flex flex-col gap-3 pt-1">
                 <x-boton class="w-full justify-center">Enviar enlace</x-boton>
-
-                @if (Route::has('portal.entrar-local'))
-                    <x-boton :href="route('portal.entrar-local')" variante="contorno" class="w-full justify-center text-center">
-                        Entrar como María García (solo en local)
-                    </x-boton>
-                @endif
             </div>
 
             <p class="text-center text-xs text-hu-gris-medio">
                 El enlace vence en 15 minutos y sirve una sola vez.
             </p>
         </form>
+
+        {{-- Fuera del formulario del DNI (no se anidan formularios). Plegado
+             por defecto y solo con pacientes demo de verdad: ver
+             App\Support\UsuariosDemo::pacientesParaPortal(). --}}
+        @if ($pacientesDemo->isNotEmpty())
+            <details id="demo" class="group border-t border-hu-gris-suave text-sm text-hu-gris" @if (request('demo')) open @endif>
+                <summary class="cursor-pointer list-none px-6 py-4 font-semibold text-hu-azul sm:px-8">
+                    <span class="flex items-center justify-between gap-2">
+                        ¿Querés probar el portal? Pacientes de demostración
+                        <span aria-hidden="true" class="text-hu-gris-medio transition group-open:rotate-180">▾</span>
+                    </span>
+                </summary>
+
+                <div class="space-y-3 px-6 pb-6 sm:px-8">
+                    <p class="text-xs text-hu-gris-medio">
+                        Entrás directo, sin correo. Son datos ficticios y los comparte todo el que prueba la demo.
+                    </p>
+
+                    <ul class="divide-y divide-hu-gris-suave">
+                        @foreach ($pacientesDemo as $paciente)
+                            <li class="flex items-center justify-between gap-3 py-2">
+                                <div class="min-w-0">
+                                    <p class="font-semibold text-hu-azul">{{ $paciente['nombre'] }}</p>
+                                    <p class="truncate text-xs text-hu-gris-medio">
+                                        DNI {{ $paciente['documento'] }}@if ($paciente['proxima']) · {{ $paciente['proxima'] }}@endif
+                                    </p>
+                                </div>
+                                <form method="POST" action="{{ route('portal.entrar-demo', $paciente['documento']) }}">
+                                    @csrf
+                                    <x-boton variante="contorno" forma="grupo">Entrar</x-boton>
+                                </form>
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+            </details>
+        @endif
     </div>
 @endsection

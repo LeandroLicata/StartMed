@@ -53,6 +53,7 @@ use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /**
  * Datos de demostracion: una semana de quirofano con casos en distintos
@@ -83,6 +84,13 @@ class DemoSeeder extends Seeder
         $quirofanos = $this->quirofanos();
         $planes = $this->obrasSociales();
         $equipo = $this->equipo();
+
+        // El admin lo crea DatabaseSeeder en todos los entornos; el secreto
+        // publico se le pone solo aca, que corre unicamente en `local`. Puede
+        // no existir: varios tests siembran DemoSeeder solo.
+        if ($admin = Usuario::where('nombreUsuario', 'admin')->first()) {
+            $this->activarDobleFactorDemo($admin);
+        }
         $materiales = $this->materiales();
 
         $casos = [
@@ -207,6 +215,26 @@ class DemoSeeder extends Seeder
         foreach ($casos as $caso) {
             $this->crearCaso($caso, $quirofanos, $planes, $equipo, $materiales);
         }
+
+        $this->emailsDePacientesDemo();
+    }
+
+    /**
+     * Los pacientes que el portal ofrece para probar (config/demo.php) se
+     * reconocen por un email del dominio reservado de la demo: sin el, la
+     * entrada directa no los deja pasar. Solo se carga si esta vacio, para no
+     * pisar un email que alguien le haya puesto.
+     */
+    private function emailsDePacientesDemo(): void
+    {
+        $dominio = config('demo.dominio_pacientes');
+
+        Persona::whereIn('documento', config('demo.pacientes', []))
+            ->whereNull('contacto_email_direccion')
+            ->get()
+            ->each(fn (Persona $persona) => $persona->update([
+                'contacto_email_direccion' => Str::slug($persona->nombres.' '.$persona->apellidos, '.').'@'.$dominio,
+            ]));
     }
 
     /** @return array<int, Quirofano> */
@@ -290,15 +318,42 @@ class DemoSeeder extends Seeder
             $nombreUsuario = $clave === 'panel' ? mb_strtolower($mail) : $clave;
             $password = $clave === 'panel' ? $mail : 'demo1234';
 
-            Usuario::firstOrCreate(
+            $usuario = Usuario::firstOrCreate(
                 ['nombreUsuario' => $nombreUsuario],
                 ['idPersonal' => $personal->idPersonal, 'passwordUsuario' => $password],
             );
+
+            // 'panel' es real: su segundo factor no puede ser el secreto publico.
+            if ($clave !== 'panel') {
+                $this->activarDobleFactorDemo($usuario);
+            }
 
             $equipo[$clave] = $personal;
         }
 
         return $equipo;
+    }
+
+    /**
+     * Segundo factor con el secreto publico de la demo
+     * (config/doble_factor.php): quien escanea ese QR genera codigos validos
+     * para todas las cuentas demo. Se reasigna en cada corrida, asi un cambio
+     * del secreto en la config llega a la base con volver a sembrar.
+     */
+    private function activarDobleFactorDemo(Usuario $usuario): void
+    {
+        $secreto = config('doble_factor.secreto_demo');
+
+        if (blank($secreto)) {
+            return;
+        }
+
+        if ($usuario->secretoDobleFactorUsuario !== $secreto || ! $usuario->tieneDobleFactor()) {
+            $usuario->forceFill([
+                'secretoDobleFactorUsuario' => $secreto,
+                'fechaConfirmacionDobleFactorUsuario' => now(),
+            ])->save();
+        }
     }
 
     /**

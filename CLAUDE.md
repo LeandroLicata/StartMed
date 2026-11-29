@@ -41,7 +41,47 @@ is not running). Delete it or restart `npm run dev`. Verifying a page by curl af
 ### Seed users
 
 All demo users except `admin` use password `demo1234`; each lands on the panel its
-role allows.
+role allows. All of them, `admin` included, ask for a second-factor code generated from
+the public demo secret (see Authentication).
+
+**The staff login offers them** in a collapsed panel (`App\Support\UsuariosDemo`,
+`config/demo.php`): the demo QR, one «Entrar» button per account (a plain POST to `/login`
+with its credentials, so it still goes through the rate limit and the code) and, in `local`,
+a link to María García's portal. Publishing a password on a public page is only acceptable
+for a demo account, so being listed in `demo.usuarios` is not enough: the account must
+exist, be active and **hold the public demo secret**, which only `DemoSeeder` (local) gives.
+A real install, where `admin` exists without that secret, never shows anything even with
+`DEMO_LOGIN` on (the default). The listed passwords must match what the seeders set;
+`UsuariosDemoLoginTest` checks it. The code screen offers the QR again for a pending demo
+account.
+
+**The portal's door offers demo patients the same way** (`/portal/ingresar`, list in
+`demo.pacientes`), each with a POST to `/portal/entrar-demo/{documento}`
+(`Portal\DemoController`) that logs in without the email, also in production. A patient
+is demo only if listed **and** active, with DNI and an email at `demo.dominio_pacientes`
+(`example.com`, reserved by RFC 2606, so no real patient can have it); `DemoSeeder` sets it.
+So a real patient's DNI added to the list still cannot get in. It lives apart from
+`AccesoController` on purpose: that flow's rule (the response never depends on the DNI)
+stays untouched, and this entry only answers differently for the listed, public DNIs.
+Its limiter `portal-demo` is per IP and generous, like the staff login.
+
+**Production never seeds the demo by itself**, on purpose: `DemoSeeder` keys surgeries by
+patient + a date relative to today, so seeding on every container start would add a new
+set of surgeries each day. `php artisan demo:reiniciar` (`ReiniciarDemo`) wipes the
+database and seeds it again; it is run by hand against Render's external database before a
+presentation (README, «Preparar la demo»), shows the target host/database and asks for
+confirmation. Its test needs `DatabaseMigrations`, since `migrate:fresh` cannot run inside
+`RefreshDatabase`'s transaction. **Run it with the server's `APP_KEY`**: the second-factor
+secret is `encrypted`, so seeding with a laptop's key leaves secrets Render cannot decrypt.
+
+**An unreadable secret fails closed, never open, and never with a 500.**
+`Usuario::tieneDobleFactor()` / `tieneSecretoDobleFactor()` look at the raw column without
+decrypting, so the login still asks for a code; the secret itself is read only through
+`DobleFactor::secreto()`, which catches `DecryptException`, logs it (no value) and returns
+null, so no code matches until an admin resets it. The login page reads the demo accounts'
+secrets to build its panel, so a throw there would take the login down for everyone. Do
+not read `secretoDobleFactorUsuario` directly outside `DobleFactor`; `SecretoIlegibleTest`
+covers it.
 
 | user                  | role                            |
 | --------------------- | ------------------------------- |
@@ -270,8 +310,65 @@ table. `config/auth.php`: guard `web` → provider `usuarios` (eloquent) → mod
 `Usuario` (extends `Authenticatable`) bridges the custom schema to the guard:
 `getAuthPassword()` returns `passwordUsuario`; the `'passwordUsuario' => 'hashed'` cast
 hashes on assignment; `getRememberTokenName()` returns `null` (no remember_token column,
-so "remember me" is disabled). Login is by `nombreUsuario` with `throttle:6,1`, and
-`LoginController` rejects users whose `fechaBajaUsuario` is set.
+so "remember me" is disabled). Login is by `nombreUsuario`, and `LoginController`
+rejects users whose `fechaBajaUsuario` is set.
+
+**Login rate limits count failures per account, not requests per IP.** `LoginController`
+allows 5 wrong passwords per `nombreUsuario` + IP (`RateLimiter`, 1 min) and clears the
+counter on a correct one; the route's named limiter `login` is only a generous per-IP flood
+guard (60/min), and `login-codigo` limits per session plus the same per-IP cap. It used to
+be `throttle:6,1`, which broke wherever many people share one public IP (the hospital's
+wifi, the audience of a demo): together they could log in 6 times a minute. That form also
+uses **one key per IP for every route that carries it**, so unrelated routes drained each
+other's quota. Do not go back to it for login.
+
+**Staff login has an optional second factor: TOTP from an authenticator app**
+(`App\Support\DobleFactor`, `Auth\DobleFactorController`, `pragmarx/google2fa`, config
+`config/doble_factor.php`). Three nullable columns on `Usuario`:
+`secretoDobleFactorUsuario` (cast `encrypted`), `fechaConfirmacionDobleFactorUsuario` (the
+factor is active only when set) and `codigosRecuperacionDobleFactorUsuario`
+(`encrypted:array`). They are not fillable and are in `Auditor::RESERVADOS`. A user without
+a confirmed secret logs in as before. With one, `LoginController` checks the password with
+`Auth::validate()` (no session yet), stores the pending user in the session
+(`DobleFactorController::SESION`, 5 min) and redirects to `/login/codigo`; the guard's
+session opens only after a valid code. Decisions that are deliberate:
+
+- **A code is spent once used** (`Cache::add` per user and time step, atomic), and 5 wrong
+  codes lock that user's second step for 15 min (`RateLimiter`, per user). The route's own
+  limit is the named `login-codigo` (see the rate limits above).
+- **Demo accounts share a public secret** (`doble_factor.secreto_demo`, default in the
+  config). `DemoSeeder` (local only) gives it to `admin`, `gonzalez`, `perez`, `lopez` and
+  `ramos`, **never to `panel`**, which is a real account. Anyone who scans its QR can log in
+  to the demo; their password is public anyway. An account is "demo" because its secret
+  equals that value (`DobleFactor::esCuentaDemo()`), so it skips the per-user lock and the
+  replay check: they protect nothing there, and in a presentation they would make the
+  audience lock each other out. The E2E helper computes the code from the same secret.
+- Rotating `APP_KEY` without re-encrypting makes every secret unreadable: users would have
+  to enable the factor again.
+
+**Each user enables it from «Seguridad»** (`/cuenta/seguridad`, `SeguridadController`, the
+shield button in the `layouts/app` header; no `rol:`, it is the user's own account).
+Enabling is two steps on purpose: `iniciar` (asks the password) saves a new secret
+**unconfirmed** and the page shows its QR, `confirmar` activates it with the first code. A
+badly scanned QR therefore never locks anyone out, because an unconfirmed secret does not
+make the login ask for a code. The QR is an inline SVG built server-side
+(`bacon/bacon-qr-code`), never an image from an external QR service, since it carries the
+secret. Confirming hands out 8 recovery codes **once**, through a flash
+(`SeguridadController::CODIGOS`): the column stores only their SHA-256 (random 10-char codes,
+so no slow hash is needed), so they cannot be shown again, only regenerated (password). On
+`/login/codigo` an input with letters is treated as a recovery code, spent under
+`lockForUpdate`. Disabling asks the password; cancelling a half-done activation does not.
+Demo accounts cannot change their factor here (`'demo'` validation error): someone in the
+audience would replace the shared secret with their own phone's.
+
+Enabling, disabling and regenerating codes are audited (`Auditor::DOBLE_FACTOR`), even though
+the user acts on their own account and not as an administrator: they are security changes.
+**An admin resets someone else's factor** from the user's edit screen
+(`DELETE /admin/usuarios/{usuario}/doble-factor`, `UsuarioController::restablecerDobleFactor`),
+for whoever lost both the phone and the recovery codes: it clears the three columns and the
+per-user lock (`DobleFactor::quitar()`, shared with «Seguridad») and is audited. Not on their
+own account (that would skip the password «Seguridad» asks for) and not on a demo account.
+Whether the factor is mandatory for staff is still an open decision.
 
 **Patients authenticate through a second guard, `paciente`**, which authenticates a
 `Persona` directly (provider `pacientes`; `Persona` implements `Authenticatable`, no
@@ -459,7 +556,8 @@ use `@extends` / `@section('contenido')`.
 users are created. It is no longer the *only* place that writes — creating and
 rescheduling surgeries writes too (`CirugiaCreacionController`,
 `ReprogramarCirugiaService`) — but those paths do **not** go through `Auditor`, so the
-audit trail currently covers administration only.
+audit trail currently covers administration only, plus each user's changes to their own
+second factor.
 
 **One door for the catalogs, a section for each module.** The sidebar carries an
 `Administración` group (items declared in `App\Support\Navegacion::SECCIONES`, drawn by
