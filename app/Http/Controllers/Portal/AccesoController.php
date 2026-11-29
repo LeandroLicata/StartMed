@@ -8,6 +8,7 @@ use App\Mail\EnlaceAccesoPortal;
 use App\Models\Persona;
 use App\Support\EnlaceAccesoPaciente;
 use App\Support\MailerSeguro;
+use App\Support\UsuariosDemo;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -47,7 +48,10 @@ class AccesoController extends Controller
             return redirect()->route('portal.inicio');
         }
 
-        return view('portal.ingresar');
+        return view('portal.ingresar', [
+            // Igual para cualquier visitante: no depende de ningun DNI.
+            'pacientesDemo' => UsuariosDemo::pacientesParaPortal(),
+        ]);
     }
 
     /**

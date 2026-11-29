@@ -7,8 +7,10 @@ use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
 use BaconQrCode\Writer;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use PragmaRX\Google2FA\Google2FA;
 
@@ -67,7 +69,7 @@ final class DobleFactor
      */
     public static function verificarParaActivar(Usuario $usuario, string $codigo): bool
     {
-        return $usuario->secretoDobleFactorUsuario !== null
+        return $usuario->tieneSecretoDobleFactor()
             && ! $usuario->tieneDobleFactor()
             && self::verificarContraSecreto($usuario, $codigo);
     }
@@ -83,8 +85,14 @@ final class DobleFactor
 
         // Con $oldTimestamp no nulo, la libreria devuelve el paso (ventana de
         // 30 s) en el que coincidio, en vez de true.
+        $secreto = self::secreto($usuario);
+
+        if ($secreto === null) {
+            return false;
+        }
+
         $paso = self::motor()->verifyKeyNewer(
-            $usuario->secretoDobleFactorUsuario,
+            $secreto,
             $codigo,
             0,
             config('doble_factor.ventana'),
@@ -158,7 +166,7 @@ final class DobleFactor
 
         return DB::transaction(function () use ($usuario, $hash) {
             $fila = Usuario::whereKey($usuario->getKey())->lockForUpdate()->first();
-            $restantes = $fila?->codigosRecuperacionDobleFactorUsuario ?? [];
+            $restantes = $fila ? self::codigos($fila) : [];
 
             foreach ($restantes as $i => $guardado) {
                 if (hash_equals($guardado, $hash)) {
@@ -192,7 +200,22 @@ final class DobleFactor
 
     public static function codigosRestantes(Usuario $usuario): int
     {
-        return count($usuario->codigosRecuperacionDobleFactorUsuario ?? []);
+        return count(self::codigos($usuario));
+    }
+
+    /**
+     * Hashes de los codigos de recuperacion; vacio si no se pueden descifrar
+     * (mismo caso que `secreto()`).
+     *
+     * @return list<string>
+     */
+    private static function codigos(Usuario $usuario): array
+    {
+        try {
+            return array_values($usuario->codigosRecuperacionDobleFactorUsuario ?? []);
+        } catch (DecryptException) {
+            return [];
+        }
     }
 
     /**
@@ -229,9 +252,38 @@ final class DobleFactor
     {
         $demo = config('doble_factor.secreto_demo');
 
-        return filled($demo)
-            && $usuario->secretoDobleFactorUsuario !== null
-            && hash_equals($demo, $usuario->secretoDobleFactorUsuario);
+        $secreto = self::secreto($usuario);
+
+        return filled($demo) && $secreto !== null && hash_equals($demo, $secreto);
+    }
+
+    /**
+     * El secreto descifrado, o null si no hay o no se puede descifrar.
+     *
+     * No se puede descifrar si se escribio con otra APP_KEY: por ejemplo, la
+     * demo sembrada desde una notebook contra la base del servidor sin usar la
+     * APP_KEY del servidor (ver `demo:reiniciar`). Eso falla cerrado: el login
+     * sigue pidiendo el codigo (Usuario::tieneDobleFactor no descifra) y ningun
+     * codigo coincide, hasta que un administrador lo restablezca. Lo que no
+     * hace es tirar una excepcion: la pantalla de login lee los secretos de las
+     * cuentas demo, y un 500 ahi dejaria sin login a todos.
+     */
+    public static function secreto(Usuario $usuario): ?string
+    {
+        if (! $usuario->tieneSecretoDobleFactor()) {
+            return null;
+        }
+
+        try {
+            return $usuario->secretoDobleFactorUsuario;
+        } catch (DecryptException) {
+            // Sin el valor cifrado: solo quien es y que hacer.
+            Log::error('Segundo factor: no se puede descifrar el secreto (¿se escribió con otra APP_KEY?). Hay que restablecerlo.', [
+                'idUsuario' => $usuario->idUsuario,
+            ]);
+
+            return null;
+        }
     }
 
     /**

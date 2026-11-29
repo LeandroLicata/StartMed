@@ -26,6 +26,7 @@ use App\Http\Controllers\Portal\CambioEmailController as PortalCambioEmailContro
 use App\Http\Controllers\Portal\CirugiaController as PortalCirugiaController;
 use App\Http\Controllers\Portal\ConsentimientoController as PortalConsentimientoController;
 use App\Http\Controllers\Portal\ContactoController as PortalContactoController;
+use App\Http\Controllers\Portal\DemoController as PortalDemoController;
 use App\Http\Controllers\Portal\EstudioController as PortalEstudioController;
 use App\Http\Controllers\Portal\PerfilController as PortalPerfilController;
 use App\Http\Controllers\Portal\PreanestesicaController as PortalPreanestesicaController;
@@ -375,6 +376,14 @@ Route::prefix('portal')->name('portal.')->group(function () {
         Route::get('/entrar-local/{documento?}', [PortalAccesoController::class, 'entrarLocal'])
             ->name('entrar-local');
     }
+
+    // Entrada directa como paciente de demostracion (ver Portal\DemoController).
+    // Limite propio por IP y generoso: el publico de una demo sale por la
+    // misma IP, y `throttle:5,1` los habria cortado enseguida.
+    Route::post('/entrar-demo/{documento}', [PortalDemoController::class, 'entrar'])
+        ->whereNumber('documento')
+        ->middleware('throttle:portal-demo')
+        ->name('entrar-demo');
 
     // --- Jhonni: acceso por DNI con link firmado de un solo uso -----------
     // Publicas: es la puerta, el paciente todavia no tiene sesion. El GET del

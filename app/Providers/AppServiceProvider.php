@@ -101,6 +101,9 @@ class AppServiceProvider extends ServiceProvider
          */
         RateLimiter::for('login', fn (Request $request) => Limit::perMinute(60)->by('login:'.$request->ip()));
 
+        // Entrada al portal como paciente demo: solo contra rafagas.
+        RateLimiter::for('portal-demo', fn (Request $request) => Limit::perMinute(60)->by('portal-demo:'.$request->ip()));
+
         // Segundo paso: por sesion, que es quien tiene el paso pendiente (y
         // llegar a tenerlo exige la contrasena), mas el mismo tope por IP.
         RateLimiter::for('login-codigo', fn (Request $request) => [

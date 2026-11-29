@@ -32,16 +32,15 @@ class SeguridadController extends Controller
         /** @var Usuario $usuario */
         $usuario = $request->user();
 
-        $pendiente = $usuario->secretoDobleFactorUsuario !== null && ! $usuario->tieneDobleFactor();
+        $pendiente = $usuario->tieneSecretoDobleFactor() && ! $usuario->tieneDobleFactor();
+        $secreto = $pendiente ? DobleFactor::secreto($usuario) : null;
 
         return view('cuenta.seguridad', [
             'usuario' => $usuario,
             'esDemo' => DobleFactor::esCuentaDemo($usuario),
             'pendiente' => $pendiente,
-            'qr' => $pendiente
-                ? DobleFactor::qrSvg(DobleFactor::urlOtpauth($usuario->nombreUsuario, $usuario->secretoDobleFactorUsuario))
-                : null,
-            'secretoLegible' => $pendiente ? DobleFactor::secretoLegible($usuario->secretoDobleFactorUsuario) : null,
+            'qr' => $secreto ? DobleFactor::qrSvg(DobleFactor::urlOtpauth($usuario->nombreUsuario, $secreto)) : null,
+            'secretoLegible' => $secreto ? DobleFactor::secretoLegible($secreto) : null,
             'restantes' => DobleFactor::codigosRestantes($usuario),
             'codigosNuevos' => $request->session()->get(self::CODIGOS),
         ]);

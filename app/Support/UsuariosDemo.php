@@ -2,7 +2,10 @@
 
 namespace App\Support;
 
+use App\Http\Controllers\Portal\AccesoController;
+use App\Models\Persona;
 use App\Models\Usuario;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
@@ -47,6 +50,71 @@ final class UsuariosDemo
                 'roles' => $usuarios[$nombre]->roles()->join(', '),
             ])
             ->values();
+    }
+
+    /**
+     * Pacientes demo que el portal ofrece, con su proxima cirugia.
+     *
+     * @return Collection<int, array{documento: string, nombre: string, proxima: ?string}>
+     */
+    public static function pacientesParaPortal(): Collection
+    {
+        if (! config('demo.mostrar_en_login')) {
+            return collect();
+        }
+
+        $personas = self::consultaPacientes()
+            ->whereIn('documento', config('demo.pacientes', []))
+            ->with(['cirugias' => fn ($q) => $q
+                ->where('fechaHoraCirugia', '>=', today())
+                ->orderBy('fechaHoraCirugia')
+                ->with('tipoCirugia')])
+            ->get()
+            ->keyBy('documento');
+
+        return collect(config('demo.pacientes', []))
+            ->filter(fn (string $documento) => $personas->has($documento))
+            ->map(function (string $documento) use ($personas) {
+                $persona = $personas[$documento];
+                $cirugia = $persona->cirugias->first();
+
+                return [
+                    'documento' => $documento,
+                    'nombre' => $persona->nombre_completo,
+                    'proxima' => $cirugia
+                        ? ($cirugia->tipoCirugia?->nombreTipoCirugia ?? 'Cirugía').' · '.$cirugia->fechaHoraCirugia->translatedFormat('j \d\e F')
+                        : null,
+                ];
+            })
+            ->values();
+    }
+
+    /**
+     * El paciente demo con ese DNI, si de verdad es de demostracion: esta en
+     * la lista, activo, con DNI y con email del dominio reservado. Es la unica
+     * comprobacion que hace la entrada directa al portal.
+     */
+    public static function pacienteDemo(string $documento): ?Persona
+    {
+        if (! config('demo.mostrar_en_login') || ! in_array($documento, config('demo.pacientes', []), true)) {
+            return null;
+        }
+
+        $personas = self::consultaPacientes()->where('documento', $documento)->get();
+
+        // Igual que el acceso por email: nunca "alguna" de varias personas.
+        return $personas->count() === 1 ? $personas->first() : null;
+    }
+
+    /**
+     * @return Builder<Persona>
+     */
+    private static function consultaPacientes(): Builder
+    {
+        return Persona::query()
+            ->whereNull('fechaHoraBajaPersona')
+            ->whereHas('tipoDocumento', fn ($q) => $q->where('nombreTipoDocumento', AccesoController::TIPO_DOCUMENTO))
+            ->where('contacto_email_direccion', 'like', '%@'.config('demo.dominio_pacientes'));
     }
 
     /**

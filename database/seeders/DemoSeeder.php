@@ -53,6 +53,7 @@ use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /**
  * Datos de demostracion: una semana de quirofano con casos en distintos
@@ -214,6 +215,26 @@ class DemoSeeder extends Seeder
         foreach ($casos as $caso) {
             $this->crearCaso($caso, $quirofanos, $planes, $equipo, $materiales);
         }
+
+        $this->emailsDePacientesDemo();
+    }
+
+    /**
+     * Los pacientes que el portal ofrece para probar (config/demo.php) se
+     * reconocen por un email del dominio reservado de la demo: sin el, la
+     * entrada directa no los deja pasar. Solo se carga si esta vacio, para no
+     * pisar un email que alguien le haya puesto.
+     */
+    private function emailsDePacientesDemo(): void
+    {
+        $dominio = config('demo.dominio_pacientes');
+
+        Persona::whereIn('documento', config('demo.pacientes', []))
+            ->whereNull('contacto_email_direccion')
+            ->get()
+            ->each(fn (Persona $persona) => $persona->update([
+                'contacto_email_direccion' => Str::slug($persona->nombres.' '.$persona->apellidos, '.').'@'.$dominio,
+            ]));
     }
 
     /** @return array<int, Quirofano> */

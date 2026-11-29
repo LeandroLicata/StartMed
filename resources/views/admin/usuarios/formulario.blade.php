@@ -270,7 +270,7 @@
                         desde el {{ $usuario->fechaConfirmacionDobleFactorUsuario->format('d/m/Y') }}.
                         Le quedan {{ \App\Support\DobleFactor::codigosRestantes($usuario) }} códigos de recuperación.
                     </p>
-                @elseif ($usuario->secretoDobleFactorUsuario !== null)
+                @elseif ($usuario->tieneSecretoDobleFactor())
                     <p>
                         <x-estado tono="aviso">A medio activar</x-estado>
                         Generó el QR pero todavía no lo confirmó: el login no le pide código.
@@ -282,7 +282,7 @@
                     </p>
                 @endif
 
-                @if ($usuario->secretoDobleFactorUsuario !== null && ! $esDemo && ! $usuario->is(auth()->user()))
+                @if ($usuario->tieneSecretoDobleFactor() && ! $esDemo && ! $usuario->is(auth()->user()))
                     <p class="text-xs text-hu-gris-medio">
                         Si perdió el celular y los códigos de recuperación, restablecerla le permite entrar solo con la
                         contraseña. Antes, confirmá por otro medio que es esa persona quien lo pide.

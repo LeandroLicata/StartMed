@@ -90,8 +90,8 @@
                 @if ($pacienteDemo)
                     <p class="border-t border-hu-gris-suave pt-4 text-xs">
                         ¿Y del lado del paciente?
-                        <a href="{{ route('portal.entrar-local') }}" class="font-semibold text-hu-azul underline">
-                            Ver el portal de María García
+                        <a href="{{ route('portal.ingresar', ['demo' => 1]) }}#demo" class="font-semibold text-hu-azul underline">
+                            Probá el portal con un paciente demo
                         </a>
                     </p>
                 @endif

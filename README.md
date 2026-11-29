@@ -117,13 +117,20 @@ Los crea el seeder. Cada uno aterriza en el panel que le corresponde a su rol.
 | `lopez` | `demo1234` | Cirujano | `/cirujano` |
 | `ramos` | `demo1234` | Anestesista | `/anestesista` |
 
+Todas piden además el **código de la verificación en dos pasos**: comparten el
+secreto demo `STARTMEDDEMOHUUNCUYO2FAPRUEBA234`, que se carga una vez en la app
+autenticadora (o se escanea su QR). La pantalla de login las ofrece en un recuadro
+plegado, «Usuarios de demostración», con el QR y un botón «Entrar» por cuenta.
+
 Un **403** al entrar a una sección no es un error: es el middleware `rol`
 haciendo su trabajo. Probá con `admin`, que ve todo.
 
 María García es la paciente de una de las cirugías sembradas, pero **no es un
 usuario del staff**: es una `Persona` común que entra al portal del paciente
-(`/portal`). En `local`, `/portal/entrar-local` la loguea directo. Para probar el
-acceso real, ingresá su DNI `28456789` en `/portal/ingresar`: el seeder le carga
+(`/portal`). La puerta del portal (`/portal/ingresar`) ofrece, en el recuadro
+«Pacientes de demostración», tres pacientes demo (María García, Luis Ramírez y Jorge
+Vidal) con un botón para entrar directo, sin correo; también en producción. Para
+probar el acceso real, ingresá el DNI de María, `28456789`: el seeder le carga
 `maria.garcia@example.com` y, con `MAIL_MAILER=log`, el enlace queda en
 `storage/logs/laravel.log`.
 
@@ -556,6 +563,38 @@ variables (`DB_HOST`, `DB_PASSWORD`, `CLOUDINARY_URL`, etc.) sin valor a propós
 para cargarlas a mano en el dashboard. Migraciones y seeders corren en el arranque
 del contenedor (`docker/entrypoint.sh`), porque `preDeployCommand` no está disponible
 en el plan free.
+
+### Preparar la demo antes de presentar
+
+El contenedor de Render corre en `production`, donde los seeders **no** cargan los
+datos demo (usuarios demo, pacientes, cirugías). Tampoco conviene que lo hagan en cada
+arranque: las cirugías demo tienen fechas relativas al día en que se siembran, así que
+se irían sumando día tras día. Por eso la demo se prepara a mano, una vez, desde tu
+máquina contra la base de Render (vive en Aiven, afuera de Render):
+
+```powershell
+# En PowerShell, en la carpeta del proyecto. Los valores salen del dashboard de Render.
+$env:DB_HOST = "..."; $env:DB_PORT = "..."; $env:DB_DATABASE = "..."
+$env:DB_USERNAME = "..."; $env:DB_PASSWORD = "..."
+$env:MYSQL_ATTR_SSL_CA = "C:\ruta\al\ca.pem"   # el CA cert de Aiven
+$env:APP_KEY = "base64:..."                      # LA DE RENDER, no la de tu .env
+php artisan demo:reiniciar
+```
+
+**La `APP_KEY` tiene que ser la de Render.** Los secretos de la verificación en dos
+pasos se guardan cifrados con la `APP_KEY` de quien los escribe; si sembrás con la de
+tu `.env`, Render no los puede descifrar y las cuentas demo no pueden entrar (el login
+no se rompe: las omite del panel, y un admin puede restablecerlas). El comando muestra
+cómo termina la clave que está usando, para que la compares con la del dashboard.
+
+`demo:reiniciar` **borra toda la base** y la vuelve a sembrar con las fechas de hoy:
+muestra a qué servidor y base apunta y pide confirmación antes. Corrélo el día de la
+presentación (o la noche anterior): durante la demo todos comparten los mismos datos,
+así que lo que firme o cargue alguien del público lo ven los demás. Cerrá la terminal
+al terminar, para que esas variables no apunten tu próximo `php artisan` a Render.
+
+Los resultados de estudios sembrados quedan en el disco de tu máquina, así que en la
+demo esos adjuntos muestran «no disponible»; lo que se suba durante la demo sí anda.
 
 ---
 
