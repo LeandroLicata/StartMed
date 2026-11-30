@@ -23,9 +23,10 @@ interface ProveedorAsistente
      * la respuesta, sale de la iteracion.
      *
      * @param  list<array{rol: 'usuario'|'asistente', texto: string}>  $mensajes
+     * @param  array{mime_type: string, datos: string}|null  $audio
      * @return iterable<string>
      *
      * @throws AsistenteNoDisponible
      */
-    public function responder(string $instrucciones, array $mensajes): iterable;
+    public function responder(string $instrucciones, array $mensajes, ?array $audio = null): iterable;
 }

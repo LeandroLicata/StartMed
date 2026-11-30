@@ -561,10 +561,7 @@ test.describe('Rol: Anestesista (ramos)', () => {
     });
   });
 
-  // Bug conocido documentado en CLAUDE.md: Navegacion::SECCIONES incluye 'Anestesista'
-  // en Agenda (cirujano.agenda) e Historial de cirugías (cirujano.historial), pero esas
-  // rutas tienen middleware rol:Cirujano y devuelven 403 al hacer clic desde el sidebar.
-  test.fixme('9. [Bug conocido] Enlaces Agenda e Historial de cirugías del sidebar deberían devolver 200', async ({ page }) => {
+  test('9. Enlaces Agenda e Historial de cirugías del sidebar devuelven 200', async ({ page }) => {
     await loginStaff(page, 'ramos', 'demo1234');
     await expect(page).toHaveURL(/\/anestesista$/);
 

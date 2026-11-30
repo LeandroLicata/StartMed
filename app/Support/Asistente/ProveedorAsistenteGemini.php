@@ -25,10 +25,32 @@ final class ProveedorAsistenteGemini implements ProveedorAsistente
         private readonly int $timeout,
     ) {}
 
-    public function responder(string $instrucciones, array $mensajes): iterable
+    public function responder(string $instrucciones, array $mensajes, ?array $audio = null): iterable
     {
         if (blank($this->clave)) {
             throw AsistenteNoDisponible::sinClave();
+        }
+
+        $contenidos = array_map(fn (array $mensaje) => [
+            'role' => $mensaje['rol'] === 'asistente' ? 'model' : 'user',
+            'parts' => [['text' => $mensaje['texto']]],
+        ], $mensajes);
+
+        if ($audio !== null) {
+            $contenidos[] = [
+                'role' => 'user',
+                'parts' => [
+                    [
+                        'inlineData' => [
+                            'mimeType' => $audio['mime_type'],
+                            'data' => $audio['datos'],
+                        ],
+                    ],
+                    [
+                        'text' => 'El usuario envió este mensaje de voz. Escuchalo y respondé su consulta en español siguiendo las instrucciones del sistema.',
+                    ],
+                ],
+            ];
         }
 
         try {
@@ -38,10 +60,7 @@ final class ProveedorAsistenteGemini implements ProveedorAsistente
                 ->timeout($this->timeout)
                 ->post(sprintf(self::URL, rawurlencode($this->modelo)), [
                     'systemInstruction' => ['parts' => [['text' => $instrucciones]]],
-                    'contents' => array_map(fn (array $mensaje) => [
-                        'role' => $mensaje['rol'] === 'asistente' ? 'model' : 'user',
-                        'parts' => [['text' => $mensaje['texto']]],
-                    ], $mensajes),
+                    'contents' => $contenidos,
                     'generationConfig' => [
                         'temperature' => $this->temperatura,
                         'maxOutputTokens' => $this->maxTokens,

@@ -177,4 +177,29 @@ class AsistenteGeminiTest extends TestCase
     {
         $this->assertInstanceOf(ProveedorAsistenteGemini::class, app(ProveedorAsistente::class));
     }
+
+    public function test_arma_el_pedido_con_audio_inline_para_gemini(): void
+    {
+        Http::fake(['generativelanguage.googleapis.com/*' => Http::response($this->sse([
+            $this->evento([['text' => 'Escuché tu consulta: andá a Agenda.']]),
+        ]), 200, ['Content-Type' => 'text/event-stream'])]);
+
+        $audio = [
+            'mime_type' => 'audio/webm',
+            'datos' => base64_encode('audio-binario-de-prueba'),
+        ];
+
+        $texto = implode('', iterator_to_array(
+            $this->proveedor()->responder('Instrucciones', [], $audio),
+            false,
+        ));
+
+        $this->assertSame('Escuché tu consulta: andá a Agenda.', $texto);
+
+        Http::assertSent(fn (Request $pedido) => count($pedido['contents']) === 1
+            && $pedido['contents'][0]['role'] === 'user'
+            && $pedido['contents'][0]['parts'][0]['inlineData']['mimeType'] === 'audio/webm'
+            && $pedido['contents'][0]['parts'][0]['inlineData']['data'] === $audio['datos']
+            && is_string($pedido['contents'][0]['parts'][1]['text']));
+    }
 }

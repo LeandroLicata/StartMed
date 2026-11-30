@@ -458,4 +458,78 @@ class AsistenteTest extends TestCase
         $this->assertTrue(blank(env('GEMINI_API_KEY')), 'phpunit.xml tiene que dejar GEMINI_API_KEY vacía.');
         $this->assertTrue(Str::of((string) file_get_contents(base_path('phpunit.xml')))->contains('name="GEMINI_API_KEY" value=""'));
     }
+
+    // --- Mensajes de voz (audio) ----------------------------------------------
+
+    public function test_el_staff_puede_enviar_un_audio_sin_historial_previo(): void
+    {
+        $datos = base64_encode('contenido-audio-simulado');
+
+        $respuesta = $this->actingAs($this->usuario('gonzalez'))
+            ->postJson('/asistente', [
+                'mensajes' => [],
+                'audio' => [
+                    'mime_type' => 'audio/webm;codecs=opus',
+                    'datos' => $datos,
+                ],
+            ]);
+
+        $respuesta->assertOk();
+        $this->assertSame('Hola, ¿en qué te ayudo?', $respuesta->streamedContent());
+        $this->assertSame([], $this->proveedor->mensajes);
+        $this->assertSame(['mime_type' => 'audio/webm', 'datos' => $datos], $this->proveedor->audio);
+    }
+
+    public function test_el_paciente_puede_enviar_un_audio_con_historial_previo(): void
+    {
+        $datos = base64_encode('audio-paciente');
+        $mensajes = [
+            ['rol' => 'usuario', 'texto' => '¿Dónde subo mis estudios?'],
+            ['rol' => 'asistente', 'texto' => 'En la pestaña Estudios.'],
+        ];
+
+        $respuesta = $this->actingAs($this->maria(), 'paciente')
+            ->postJson('/portal/asistente', [
+                'mensajes' => $mensajes,
+                'audio' => [
+                    'mime_type' => 'audio/ogg',
+                    'datos' => $datos,
+                ],
+            ]);
+
+        $respuesta->assertOk();
+        $this->assertSame($mensajes, $this->proveedor->mensajes);
+        $this->assertSame(['mime_type' => 'audio/ogg', 'datos' => $datos], $this->proveedor->audio);
+    }
+
+    public function test_rechaza_audio_con_formato_invalido_base64_corrupto_o_muy_grande(): void
+    {
+        $gestor = $this->usuario('gonzalez');
+
+        $this->actingAs($gestor)
+            ->postJson('/asistente', [
+                'mensajes' => [],
+                'audio' => ['mime_type' => 'application/pdf', 'datos' => base64_encode('hola')],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('audio.mime_type');
+
+        $this->actingAs($gestor)
+            ->postJson('/asistente', [
+                'mensajes' => [],
+                'audio' => ['mime_type' => 'audio/webm', 'datos' => '%%%no-es-base64%%%'],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('audio.datos');
+
+        config(['asistente.max_audio_bytes' => 10]);
+
+        $this->actingAs($gestor)
+            ->postJson('/asistente', [
+                'mensajes' => [],
+                'audio' => ['mime_type' => 'audio/webm', 'datos' => base64_encode(str_repeat('a', 50))],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('audio.datos');
+    }
 }

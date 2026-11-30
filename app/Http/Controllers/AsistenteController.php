@@ -39,23 +39,29 @@ class AsistenteController extends Controller
         return $this->responder(
             InstruccionesAsistente::paraStaff($request->user()->roles()),
             $request->mensajes(),
+            $request->audio(),
         );
     }
 
     public function paciente(AsistenteRequest $request): Response|StreamedResponse
     {
-        return $this->responder(InstruccionesAsistente::paraPaciente(), $request->mensajes());
+        return $this->responder(
+            InstruccionesAsistente::paraPaciente(),
+            $request->mensajes(),
+            $request->audio(),
+        );
     }
 
     /**
      * @param  list<array{rol: 'usuario'|'asistente', texto: string}>  $mensajes
+     * @param  array{mime_type: string, datos: string}|null  $audio
      */
-    private function responder(string $instrucciones, array $mensajes): Response|StreamedResponse
+    private function responder(string $instrucciones, array $mensajes, ?array $audio = null): Response|StreamedResponse
     {
         abort_unless(self::habilitado(), 404);
 
         try {
-            $trozos = $this->proveedor->responder($instrucciones, $mensajes);
+            $trozos = $this->proveedor->responder($instrucciones, $mensajes, $audio);
         } catch (AsistenteNoDisponible $e) {
             Log::error('[asistente] '.$e->getMessage());
 

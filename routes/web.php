@@ -35,19 +35,23 @@ use App\Http\Controllers\SeguridadController;
 use Illuminate\Support\Facades\Route;
 
 /*
- * Punto de entrada: cada rol aterriza en su propio panel. Los usuarios sin
- * ningun rol asignado ven una pantalla que se los explica, en vez de un 403.
+ * Punto de entrada:
+ * - Si hay sesión de staff, redirige al panel de su rol (o a sin-acceso si no tiene).
+ * - Si hay sesión de paciente, redirige al portal del paciente.
+ * - Si es visitante sin sesión, muestra el Home para elegir entre ambos portales.
  */
 Route::get('/', function () {
-    $usuario = auth()->user();
-
-    if (! $usuario) {
-        return redirect()->route('login');
+    if ($usuario = auth('web')->user()) {
+        return ($ruta = $usuario->rutaInicial())
+            ? redirect()->route($ruta)
+            : response()->view('sin-acceso');
     }
 
-    return ($ruta = $usuario->rutaInicial())
-        ? redirect()->route($ruta)
-        : response()->view('sin-acceso');
+    if (auth('paciente')->check()) {
+        return redirect()->route('portal.inicio');
+    }
+
+    return view('home');
 })->name('inicio');
 
 Route::middleware('guest')->group(function () {
@@ -112,14 +116,14 @@ Route::middleware('auth:web')->group(function () {
 
     // >>> NUEVA RUTA PARA EL HISTORIAL <<<
     Route::get('/cirujano/historial', [CirujanoController::class, 'historial'])
-        ->middleware('rol:Cirujano')
+        ->middleware('rol:Cirujano,Anestesista')
         ->name('cirujano.historial');
 
     Route::get('/cirujano/agenda', [CirujanoController::class, 'agenda'])
-        ->middleware('rol:Cirujano')
+        ->middleware('rol:Cirujano,Anestesista')
         ->name('cirujano.agenda');
     Route::get('/cirujano/agenda/{fecha}', [CirujanoController::class, 'agendaDia'])
-        ->middleware('rol:Cirujano')
+        ->middleware('rol:Cirujano,Anestesista')
         ->name('cirujano.agenda.dia');
     // >>> NUEVA RUTA PARA VER EL DETALLE DE UNA CIRUGÍA <<<
     Route::get('/cirujano/cirugias/{cirugia}', [CirujanoController::class, 'detalle'])

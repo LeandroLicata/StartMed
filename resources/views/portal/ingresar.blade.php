@@ -52,6 +52,12 @@
             <p class="text-center text-xs text-hu-gris-medio">
                 El enlace vence en 15 minutos y sirve una sola vez.
             </p>
+
+            <p class="text-center text-xs">
+                <a href="{{ route('inicio') }}" class="font-semibold text-hu-azul hover:underline">
+                    ← Volver al inicio
+                </a>
+            </p>
         </form>
 
         {{-- Fuera del formulario del DNI (no se anidan formularios). Plegado

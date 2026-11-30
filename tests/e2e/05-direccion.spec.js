@@ -211,11 +211,7 @@ test.describe('Rol: Dirección médica (direccion)', () => {
     });
   });
 
-  // Bug detectado en análisis QA: en resources/views/cirugias/show.blade.php (línea 339),
-  // la tarjeta Equipo quirúrgico muestra los botones de reasignar Cirujano/Anestesista a
-  // 'Gestor de quirófano' y 'Dirección médica', pero en routes/web.php (línea 157) la ruta
-  // cirugias.personal.disponible tiene middleware 'rol:Gestor de quirófano,Cirujano' y responde 403.
-  test.fixme('5. [Bug conocido] Los botones de reasignar en Equipo quirúrgico visibles para Dirección médica no deberían fallar con 403 en /api/personal-disponible', async ({ browser, page }) => {
+  test('5. En Equipo quirúrgico Dirección médica ve Historial pero no botones de reasignar personal', async ({ browser, page }) => {
     await asegurarUsuarioDireccion(browser);
     await loginStaff(page, 'direccion', 'demo1234');
     await page.goto('/cirugias/1');
@@ -225,11 +221,8 @@ test.describe('Rol: Dirección médica (direccion)', () => {
       .filter({ has: page.getByRole('heading', { name: 'Equipo quirúrgico' }) })
       .first();
 
-    const [respDisponible] = await Promise.all([
-      page.waitForResponse((r) => r.url().includes('/api/personal-disponible')),
-      tarjetaEquipo.getByRole('button', { name: 'Cirujano' }).click(),
-    ]);
-
-    expect(respDisponible.status()).toBe(200);
+    await expect(tarjetaEquipo.getByRole('button', { name: 'Historial' })).toBeVisible();
+    await expect(tarjetaEquipo.getByRole('button', { name: 'Cirujano' })).toHaveCount(0);
+    await expect(tarjetaEquipo.getByRole('button', { name: 'Anestesista' })).toHaveCount(0);
   });
 });
