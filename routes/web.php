@@ -36,19 +36,19 @@ use Illuminate\Support\Facades\Route;
 
 /*
  * Punto de entrada:
- * - Si hay sesión de staff, redirige al panel de su rol (o a sin-acceso si no tiene).
- * - Si hay sesión de paciente, redirige al portal del paciente.
- * - Si es visitante sin sesión, muestra el Home para elegir entre ambos portales.
+ * - Con sesion de staff, redirige al panel de su rol (o a sin-acceso si no tiene).
+ * - Sin ella, muestra el home para elegir entre los dos portales.
+ *
+ * No mira la sesion del paciente, y no por olvido: SesionPorArea elige la
+ * cookie por URL y '/' no es del portal, asi que aca esa sesion no existe. Un
+ * paciente que ya entro ve el home y «Ingresar como paciente» lo deja en su
+ * portal, porque /portal/ingresar redirige a quien ya tiene sesion.
  */
 Route::get('/', function () {
     if ($usuario = auth('web')->user()) {
         return ($ruta = $usuario->rutaInicial())
             ? redirect()->route($ruta)
             : response()->view('sin-acceso');
-    }
-
-    if (auth('paciente')->check()) {
-        return redirect()->route('portal.inicio');
     }
 
     return view('home');

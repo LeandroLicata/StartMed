@@ -22,7 +22,12 @@ class ExampleTest extends TestCase
             ->assertSee(route('login'), false);
     }
 
-    public function test_la_raiz_redirige_al_portal_si_el_paciente_ya_esta_autenticado(): void
+    /**
+     * En un navegador la raiz no ve la sesion del paciente (SesionPorArea la
+     * guarda en la cookie del portal). Lo que lo lleva a su portal es el boton
+     * del home: /portal/ingresar redirige a quien ya entro.
+     */
+    public function test_un_paciente_con_sesion_llega_a_su_portal_desde_el_home(): void
     {
         $this->seed();
         $this->seed(DemoSeeder::class);
@@ -31,6 +36,10 @@ class ExampleTest extends TestCase
 
         $this->actingAs($maria, 'paciente')
             ->get('/')
+            ->assertOk()
+            ->assertSee(route('portal.ingresar'), false);
+
+        $this->get(route('portal.ingresar'))
             ->assertRedirect(route('portal.inicio'));
     }
 }

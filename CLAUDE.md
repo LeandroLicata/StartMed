@@ -498,7 +498,13 @@ fails if a new write route is added outside the two route groups that apply it.
 `Usuario::rutaInicial()` decides where a user lands after login — panels differ per
 role, so sending everyone to `/dashboard` produced a 403 right after a correct login.
 `/` (route name `inicio`) resolves it; users with no role get the `sin-acceso` view
-instead of a bare 403.
+instead of a bare 403. Without a staff session, `/` shows `home`, the selector between
+the patient portal and the staff login. **It does not look at the patient's session, and
+cannot**: `SesionPorArea` picks the cookie by URL and `/` is staff, so the patient's
+session simply is not there (a test with `actingAs(..., 'paciente')` would pass anyway,
+because it skips cookies). A logged-in patient sees the home and «Ingresar como
+paciente» takes them to their portal, since `/portal/ingresar` redirects whoever already
+has a session.
 
 The `Paciente` role is still in the `Rol` catalog (and protected there) but **nothing reads
 it any more**: patients authenticate through the `paciente` guard, never through `Usuario`,
