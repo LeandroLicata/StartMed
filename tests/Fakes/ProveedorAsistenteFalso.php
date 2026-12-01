@@ -19,6 +19,9 @@ final class ProveedorAsistenteFalso implements ProveedorAsistente
     /** @var list<array{rol: string, texto: string}> */
     public array $mensajes = [];
 
+    /** @var array{mime_type: string, datos: string}|null */
+    public ?array $audio = null;
+
     public int $llamadas = 0;
 
     /**
@@ -30,11 +33,12 @@ final class ProveedorAsistenteFalso implements ProveedorAsistente
         private readonly ?Throwable $fallaAMitad = null,
     ) {}
 
-    public function responder(string $instrucciones, array $mensajes): iterable
+    public function responder(string $instrucciones, array $mensajes, ?array $audio = null): iterable
     {
         $this->llamadas++;
         $this->instrucciones = $instrucciones;
         $this->mensajes = $mensajes;
+        $this->audio = $audio;
 
         if ($this->falla) {
             throw $this->falla;

@@ -3,6 +3,12 @@
 @section('titulo', 'Ingresar')
 
 @section('contenido')
+    <div class="mb-6">
+        <a href="{{ route('inicio') }}" class="inline-flex items-center gap-1 text-xs font-semibold text-hu-azul hover:underline">
+            ← Volver al inicio
+        </a>
+    </div>
+
     <div class="mb-8 space-y-1">
         <h1 class="titulo-corto text-xl text-hu-azul">Ingresar</h1>
         <p class="text-sm text-hu-gris-medio">Accedé con tu usuario del hospital.</p>

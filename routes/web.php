@@ -35,19 +35,23 @@ use App\Http\Controllers\SeguridadController;
 use Illuminate\Support\Facades\Route;
 
 /*
- * Punto de entrada: cada rol aterriza en su propio panel. Los usuarios sin
- * ningun rol asignado ven una pantalla que se los explica, en vez de un 403.
+ * Punto de entrada:
+ * - Con sesion de staff, redirige al panel de su rol (o a sin-acceso si no tiene).
+ * - Sin ella, muestra el home para elegir entre los dos portales.
+ *
+ * No mira la sesion del paciente, y no por olvido: SesionPorArea elige la
+ * cookie por URL y '/' no es del portal, asi que aca esa sesion no existe. Un
+ * paciente que ya entro ve el home y «Ingresar como paciente» lo deja en su
+ * portal, porque /portal/ingresar redirige a quien ya tiene sesion.
  */
 Route::get('/', function () {
-    $usuario = auth()->user();
-
-    if (! $usuario) {
-        return redirect()->route('login');
+    if ($usuario = auth('web')->user()) {
+        return ($ruta = $usuario->rutaInicial())
+            ? redirect()->route($ruta)
+            : response()->view('sin-acceso');
     }
 
-    return ($ruta = $usuario->rutaInicial())
-        ? redirect()->route($ruta)
-        : response()->view('sin-acceso');
+    return view('home');
 })->name('inicio');
 
 Route::middleware('guest')->group(function () {
@@ -112,14 +116,14 @@ Route::middleware('auth:web')->group(function () {
 
     // >>> NUEVA RUTA PARA EL HISTORIAL <<<
     Route::get('/cirujano/historial', [CirujanoController::class, 'historial'])
-        ->middleware('rol:Cirujano')
+        ->middleware('rol:Cirujano,Anestesista')
         ->name('cirujano.historial');
 
     Route::get('/cirujano/agenda', [CirujanoController::class, 'agenda'])
-        ->middleware('rol:Cirujano')
+        ->middleware('rol:Cirujano,Anestesista')
         ->name('cirujano.agenda');
     Route::get('/cirujano/agenda/{fecha}', [CirujanoController::class, 'agendaDia'])
-        ->middleware('rol:Cirujano')
+        ->middleware('rol:Cirujano,Anestesista')
         ->name('cirujano.agenda.dia');
     // >>> NUEVA RUTA PARA VER EL DETALLE DE UNA CIRUGÍA <<<
     Route::get('/cirujano/cirugias/{cirugia}', [CirujanoController::class, 'detalle'])
