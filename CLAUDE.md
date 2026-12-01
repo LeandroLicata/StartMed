@@ -522,6 +522,7 @@ Server-rendered Blade — there is no React and no JSON API. The only app JavaSc
 |---|---|---|
 | `/dashboard` | Gestor de quirófano, Dirección médica | `dashboard` |
 | `/cirujano` | Cirujano | `paneles/cirujano` |
+| `/cirujano/agenda`, `/cirujano/historial` | Cirujano, **Anestesista** (surgeries where they are either titular) | `paneles/cirujano-agenda-*`, `paneles/cirujano-historial` |
 | `/anestesista` | Anestesista | `paneles/anestesista` |
 | `/direccion` | Dirección médica | `paneles/direccion` |
 | `/cirugias/{cirugia}` | any authenticated | `cirugias/show` |
@@ -810,7 +811,8 @@ decision; do not add data to the prompt without that decision.
   `auth:` guard and (staff) passes every `rol:` middleware via `tieneRol`. A guide path
   that is in no menu needs a label in `DestinosAsistente::ETIQUETAS`, and every path a
   role's guide names must be reachable by that role — `AsistenteDestinosTest` checks both
-  (it caught the anaesthetist guide pointing at `/cirujano/agenda`, which is `rol:Cirujano`).
+  (it caught the anaesthetist guide pointing at `/cirujano/agenda` back when that route was
+  `rol:Cirujano` only).
   The portal's top nav moved to `Navegacion::PORTAL` for the same single-source reason.
 - **Voice messages, staff and portal alike — a team decision, not an oversight.** The
   widget records up to 30 s (`MediaRecorder`) and sends the audio base64 in the same POST;
@@ -838,13 +840,6 @@ It is not PHPUnit because it hits the network; `AsistenteTest` only checks that 
 assertions really pass and fail against a fixed answer.
 
 ### Known gaps — do not assume these work
-
-- **The anaesthetist's «Agenda» and «Historial de cirugías» menu items lead to a 403.**
-  `Navegacion::SECCIONES` shows them to `Cirujano` and `Anestesista`, but the routes
-  (`cirujano.agenda`, `cirujano.historial`) are `rol:Cirujano` and `CirujanoController`
-  filters by `idPersonalCirujano` only. Either implement an anaesthetist agenda or drop
-  the role from those items — a team decision; the assistant's guide says it is not
-  available yet.
 
 - **No suspension reason.** `CirugiaEstado` records *that* a surgery was suspended, not
   *why*, so the Dirección panel cannot break suspensions down by cause.
