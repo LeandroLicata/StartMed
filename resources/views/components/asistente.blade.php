@@ -8,7 +8,7 @@
     'area' => 'staff',
     'subtitulo' => 'Te ayudo a usar StartMed',
     'bienvenida' => '¡Hola! Preguntame cómo hacer algo en el sistema o qué significa lo que ves en pantalla.',
-    'aviso' => 'No escribas datos de pacientes. Respondo sobre el uso del sistema, no veo cirugías ni historias clínicas.',
+    'aviso' => 'Lo que escribas o grabes lo procesa Google: no incluyas datos de pacientes. Respondo sobre el uso del sistema, no veo cirugías ni historias clínicas.',
 ])
 
 {{--
@@ -121,7 +121,7 @@
                     rows="2"
                     maxlength="{{ config('asistente.max_caracteres') }}"
                     required
-                    placeholder="Escribí tu pregunta o usá el micrófono…"
+                    placeholder="Preguntá o usá el micrófono…"
                     class="min-w-0 flex-1 resize-none rounded-xl border border-hu-gris-suave px-3 py-2 text-sm
                            text-hu-gris placeholder:text-hu-gris-medio focus:border-hu-dorado focus:outline-none
                            focus:ring-2 focus:ring-hu-dorado/30"

@@ -112,7 +112,7 @@
             area="portal"
             subtitulo="Te ayudo a usar el portal"
             bienvenida="¡Hola! Preguntame dónde encontrar algo en el portal o qué tenés que completar antes de tu cirugía."
-            aviso="No escribas datos personales ni de salud. Para consultas sobre tu cirugía, usá la pestaña Contacto."
+            aviso="Lo que escribas o grabes lo procesa Google: no incluyas datos personales ni de salud. Para consultas sobre tu cirugía, usá la pestaña Contacto."
         />
     @endif
 @endif
