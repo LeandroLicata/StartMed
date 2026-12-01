@@ -6,6 +6,7 @@ use App\Http\Requests\AsistenteRequest;
 use App\Support\Asistente\AsistenteNoDisponible;
 use App\Support\Asistente\InstruccionesAsistente;
 use App\Support\Asistente\ProveedorAsistente;
+use App\Support\Asistente\Transcripcion;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -70,6 +71,24 @@ class AsistenteController extends Controller
                 : $this->texto(self::GENERICO, 502);
         }
 
+        // Con audio, la respuesta arranca con lo que dijo el usuario: se separa
+        // antes de abrir el stream para mandarlo en un header (ver Transcripcion).
+        // Leer ese principio ya consume el stream del proveedor, asi que un
+        // corte aca todavia se puede contestar con un status de error.
+        $transcripcion = null;
+
+        if ($audio !== null) {
+            try {
+                [$transcripcion, $trozos] = Transcripcion::separar($trozos, (int) config('asistente.max_caracteres'));
+            } catch (Throwable $e) {
+                Log::error('[asistente] la respuesta se cortó: '.$e->getMessage());
+
+                return $e instanceof AsistenteNoDisponible && $e->saturado
+                    ? $this->texto(self::SATURADO, 503)
+                    : $this->texto(self::GENERICO, 502);
+            }
+        }
+
         return response()->stream(function () use ($trozos) {
             $algo = false;
 
@@ -96,6 +115,8 @@ class AsistenteController extends Controller
         }, 200, [
             'Content-Type' => 'text/plain; charset=utf-8',
             'Cache-Control' => 'no-store',
+            // Codificada: un header no admite cualquier caracter (tildes, saltos).
+            ...($transcripcion !== null ? [Transcripcion::HEADER => rawurlencode($transcripcion)] : []),
         ]);
     }
 

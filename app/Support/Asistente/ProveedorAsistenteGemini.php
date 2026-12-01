@@ -46,9 +46,7 @@ final class ProveedorAsistenteGemini implements ProveedorAsistente
                             'data' => $audio['datos'],
                         ],
                     ],
-                    [
-                        'text' => 'El usuario envió este mensaje de voz. Escuchalo y respondé su consulta en español siguiendo las instrucciones del sistema.',
-                    ],
+                    ['text' => Transcripcion::INSTRUCCION],
                 ],
             ];
         }

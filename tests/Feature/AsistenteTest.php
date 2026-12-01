@@ -10,6 +10,7 @@ use App\Models\Usuario;
 use App\Support\Asistente\AsistenteNoDisponible;
 use App\Support\Asistente\InstruccionesAsistente;
 use App\Support\Asistente\ProveedorAsistente;
+use App\Support\Asistente\Transcripcion;
 use App\Support\Catalogos;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -531,5 +532,81 @@ class AsistenteTest extends TestCase
             ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('audio.datos');
+    }
+
+    private function audio(): array
+    {
+        return ['mime_type' => 'audio/webm', 'datos' => base64_encode('audio')];
+    }
+
+    public function test_con_audio_la_transcripcion_va_en_un_header_y_no_en_la_respuesta(): void
+    {
+        $this->usarProveedor(new ProveedorAsistenteFalso([
+            '[[transcripcion: ¿Dónde está la ',
+            'agenda?]]',
+            "\nEn Agenda.",
+        ]));
+
+        $respuesta = $this->actingAs($this->usuario('gonzalez'))
+            ->postJson('/asistente', ['mensajes' => [], 'audio' => $this->audio()]);
+
+        $respuesta->assertOk();
+        $this->assertSame('En Agenda.', $respuesta->streamedContent());
+        $this->assertSame('¿Dónde está la agenda?', rawurldecode((string) $respuesta->headers->get(Transcripcion::HEADER)));
+    }
+
+    public function test_la_transcripcion_vuelve_valida_como_mensaje_del_historial(): void
+    {
+        $this->usarProveedor(new ProveedorAsistenteFalso(['[[transcripcion: '.str_repeat('a', 900).']] Respuesta.']));
+
+        $transcripcion = rawurldecode((string) $this->actingAs($this->usuario('gonzalez'))
+            ->postJson('/asistente', ['mensajes' => [], 'audio' => $this->audio()])
+            ->headers->get(Transcripcion::HEADER));
+
+        // El widget la guarda como el turno del usuario y la reenvia con la
+        // siguiente pregunta: tiene que pasar el tope de un mensaje escrito.
+        $this->actingAs($this->usuario('gonzalez'))
+            ->postJson('/asistente', ['mensajes' => [
+                ['rol' => 'usuario', 'texto' => $transcripcion],
+                ['rol' => 'asistente', 'texto' => 'Respuesta.'],
+                ['rol' => 'usuario', 'texto' => '¿Y después?'],
+            ]])
+            ->assertOk();
+    }
+
+    public function test_sin_marca_la_respuesta_llega_entera_y_sin_header(): void
+    {
+        $this->usarProveedor(new ProveedorAsistenteFalso(['Podés verla ', 'en Agenda.']));
+
+        $respuesta = $this->actingAs($this->usuario('gonzalez'))
+            ->postJson('/asistente', ['mensajes' => [], 'audio' => $this->audio()]);
+
+        $this->assertSame('Podés verla en Agenda.', $respuesta->streamedContent());
+        $this->assertFalse($respuesta->headers->has(Transcripcion::HEADER));
+    }
+
+    public function test_sin_audio_no_se_busca_transcripcion(): void
+    {
+        $this->usarProveedor(new ProveedorAsistenteFalso(['[[transcripcion: x]] texto']));
+
+        $respuesta = $this->actingAs($this->usuario('gonzalez'))
+            ->postJson('/asistente', ['mensajes' => [['rol' => 'usuario', 'texto' => 'Hola']]]);
+
+        $this->assertSame('[[transcripcion: x]] texto', $respuesta->streamedContent());
+        $this->assertFalse($respuesta->headers->has(Transcripcion::HEADER));
+    }
+
+    public function test_si_el_audio_se_corta_antes_de_la_transcripcion_responde_un_error(): void
+    {
+        Log::spy();
+        $this->usarProveedor(new ProveedorAsistenteFalso(
+            trozos: ['[[transcrip'],
+            fallaAMitad: new RuntimeException('cortado'),
+        ));
+
+        $this->actingAs($this->usuario('gonzalez'))
+            ->postJson('/asistente', ['mensajes' => [], 'audio' => $this->audio()])
+            ->assertStatus(502)
+            ->assertSee(AsistenteController::GENERICO);
     }
 }

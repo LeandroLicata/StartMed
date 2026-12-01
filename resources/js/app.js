@@ -394,11 +394,24 @@ if (asistente) {
         if (botonAudio) botonAudio.disabled = bloqueado;
     };
 
+    const leerTranscripcion = (pedido) => {
+        const crudo = pedido.headers.get('X-Asistente-Transcripcion');
+
+        if (!crudo) return null;
+
+        try {
+            return decodeURIComponent(crudo).trim() || null;
+        } catch {
+            return null;
+        }
+    };
+
     const enviarAlAsistente = async ({ cuerpo, etiquetaUsuario, textoHistorial, leerSiTts = true }) => {
         detenerLectura();
         bloquearControles(true);
-        burbuja('usuario', etiquetaUsuario);
+        const pregunta = burbuja('usuario', etiquetaUsuario);
         const respuesta = burbuja('asistente', '…');
+        let textoUsuario = textoHistorial;
 
         try {
             const pedido = await fetch(url, {
@@ -419,6 +432,16 @@ if (asistente) {
                 throw new ErrorAsistente(ERRORES[pedido.status] ?? (detalle || GENERICO));
             }
 
+            // En un mensaje de voz, lo que entendio el modelo: reemplaza a la
+            // etiqueta en la burbuja y en el historial, para que la repregunta
+            // siguiente tenga contexto. Si no vino, queda la etiqueta.
+            const transcripcion = leerTranscripcion(pedido);
+
+            if (transcripcion) {
+                pregunta.textContent = `🎤 ${transcripcion}`;
+                textoUsuario = transcripcion;
+            }
+
             const lector = pedido.body.getReader();
             const decodificador = new TextDecoder();
             let acumulado = '';
@@ -435,7 +458,7 @@ if (asistente) {
 
             acumulado = (acumulado + decodificador.decode()).trim() || GENERICO;
             respuesta.textContent = acumulado;
-            mensajes.push({ rol: 'usuario', texto: textoHistorial });
+            mensajes.push({ rol: 'usuario', texto: textoUsuario });
             mensajes.push({ rol: 'asistente', texto: acumulado });
 
             const botonEscuchar = agregarBotonEscuchar(respuesta, acumulado);

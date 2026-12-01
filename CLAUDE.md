@@ -812,6 +812,25 @@ decision; do not add data to the prompt without that decision.
   role's guide names must be reachable by that role — `AsistenteDestinosTest` checks both
   (it caught the anaesthetist guide pointing at `/cirujano/agenda`, which is `rol:Cirujano`).
   The portal's top nav moved to `Navegacion::PORTAL` for the same single-source reason.
+- **Voice messages, staff and portal alike — a team decision, not an oversight.** The
+  widget records up to 30 s (`MediaRecorder`) and sends the audio base64 in the same POST;
+  the server sends it inline to Gemini (`inlineData`), so the key never reaches the
+  browser and nothing is written to disk. A voice identifies the person and a patient
+  speaking will say health details, and the free tier may train on it; the team chose to
+  offer it in the portal anyway, and the notice on top of each chat says Google
+  processes what is written or recorded. `AsistenteRequest` validates it server side
+  (`asistente.audio_mimes`, valid base64, `max_audio_bytes`): the 30 s cap is the
+  browser's only. The microphone needs a secure context (HTTPS or `localhost`), so it
+  does not work on `http://startmed.test`. Read-aloud is the browser's `speechSynthesis`
+  and sends nothing anywhere.
+- **The history keeps what was said, not «Mensaje de voz».** The model is asked to open
+  its answer with `[[transcripcion: …]]`; `Transcripcion::separar()` peels it off before
+  the stream opens and the controller sends it in the `X-Asistente-Transcripcion` header
+  (URL-encoded), capped at `max_caracteres` so it validates when it travels back as a user
+  turn. The widget puts it in the bubble and in the history, so a follow-up question has
+  context without resending audio. If the model skips the marker nothing breaks: no
+  header, the whole text is the answer and the history keeps the label. Reading that
+  first part consumes the provider's stream, so a cut there still gets a 502/503.
 
 `php artisan asistente:evaluar` runs `tests/Asistente/evals.json` against the real model
 (grounding, no invented features, no clinical advice, no echoed DNI, prompt injection).
