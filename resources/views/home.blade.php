@@ -108,13 +108,13 @@
                             </span>
                             <div>
                                 <p class="text-xs font-semibold uppercase tracking-widest text-hu-gris-medio">Personal del hospital</p>
-                                <h2 class="titulo-corto text-xl text-hu-azul">Portal de empleados</h2>
+                                <h2 class="titulo-corto text-xl text-hu-azul">Portal del personal</h2>
                             </div>
                         </div>
 
                         <p class="mt-4 text-sm leading-relaxed text-hu-gris">
-                            Acceso interno con usuario institucional y verificación en dos pasos para
-                            todo el equipo quirúrgico y administrativo.
+                            Acceso interno con usuario institucional para el equipo quirúrgico y
+                            administrativo.
                         </p>
 
                         <ul class="mt-5 space-y-2 text-sm text-hu-gris">

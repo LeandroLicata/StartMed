@@ -17,7 +17,7 @@ class ExampleTest extends TestCase
         $this->get('/')
             ->assertOk()
             ->assertSee('Portal del paciente')
-            ->assertSee('Portal de empleados')
+            ->assertSee('Portal del personal')
             ->assertSee(route('portal.ingresar'), false)
             ->assertSee(route('login'), false);
     }
