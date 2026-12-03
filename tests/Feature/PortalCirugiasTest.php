@@ -74,8 +74,9 @@ class PortalCirugiasTest extends TestCase
             ->assertOk()
             ->assertSee(route('portal.cirugias.show', $pasada))
             ->assertSee('Suspendida')
-            ->assertDontSee('href="'.route('portal.cirugias.show', $this->cirugiaDeMaria()).'"', false);    }
-
+            ->assertDontSee('href="'.route('portal.cirugias.show', $this->cirugiaDeMaria()).'"', false);    
+    }
+    
     public function test_sin_cirugias_cada_lista_lo_dice(): void
     {
         $this->get('/portal/historial')->assertOk()->assertSee('Todavía no tenés cirugías anteriores.');
