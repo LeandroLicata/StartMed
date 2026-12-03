@@ -346,6 +346,23 @@ ver: la hoja de estilos viene subseteada para que pese poco.
 
 ---
 
+## Navegación por rol
+
+Cómo entra cada uno al sistema y qué pantallas tiene. El menú de cada rol sale de
+`app/Support/Navegacion.php`; si se agrega una pantalla al menú, hay que actualizar su esquema.
+Las imágenes se regeneran con `node docs/navegacion/generar.cjs` (los datos están arriba de todo en ese archivo).
+
+![Cómo entra cada uno a StartMed](docs/navegacion/Navegacion_0-general.png)
+
+| Rol | Esquema |
+|---|---|
+| Gestor de quirófano | [ver](docs/navegacion/Navegacion_1-gestor.png) |
+| Cirujano | [ver](docs/navegacion/Navegacion_2-cirujano.png) |
+| Anestesista | [ver](docs/navegacion/Navegacion_3-anestesista.png) |
+| Dirección médica | [ver](docs/navegacion/Navegacion_4-direccion.png) |
+| Administrador | [ver](docs/navegacion/Navegacion_5-administrador.png) |
+| Paciente | [ver](docs/navegacion/Navegacion_6-paciente.png) |
+
 ## Portal del paciente
 
 Es la página para el paciente (`/portal`): se entra con el DNI y un enlace de un solo
