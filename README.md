@@ -350,7 +350,7 @@ ver: la hoja de estilos viene subseteada para que pese poco.
 
 Cómo entra cada uno al sistema y qué pantallas tiene. El menú de cada rol sale de
 `app/Support/Navegacion.php`; si se agrega una pantalla al menú, hay que actualizar su esquema.
-Las imágenes se regeneran con `node docs/navegacion/generar.js` (los datos están arriba de todo en ese archivo).
+Las imágenes se regeneran con `node docs/navegacion/generar.cjs` (los datos están arriba de todo en ese archivo).
 
 ![Cómo entra cada uno a StartMed](docs/navegacion/Navegacion_0-general.png)
 

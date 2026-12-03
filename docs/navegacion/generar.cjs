@@ -1,10 +1,12 @@
 // Generador de los esquemas de navegación de StartMed: uno general y uno por rol,
 // en PNG 16:9 (3840x2160). Es el "archivo editable" de las imágenes de esta carpeta.
+// Es .cjs porque el package.json del proyecto declara "type": "module": con
+// extensión .js, Node lo cargaría como módulo ES y fallaría en el primer require().
 //
 // Cómo regenerarlas (desde la raíz del proyecto, con internet para las fuentes):
 //   npx playwright install chromium      (solo la primera vez, si no corriste la E2E)
-//   node docs/navegacion/generar.js      (todas)
-//   node docs/navegacion/generar.js 2    (solo las que empiezan con "2", el cirujano)
+//   node docs/navegacion/generar.cjs     (todas)
+//   node docs/navegacion/generar.cjs 2   (solo las que empiezan con "2", el cirujano)
 //
 // Qué tocar si cambia la navegación: los datos están arriba de todo (STAFF_INGRESO,
 // TABS_EXP, ROLES); el paciente y el esquema general, en paginaPaciente() y
