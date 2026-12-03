@@ -12,7 +12,7 @@
                 {{ $personal->persona?->nombre_completo ?? 'Dr. Cirujano' }}
             </p>
         </div>
-        <a href="{{ route('cirujano') }}" class="inline-flex items-center gap-2 rounded-xl border border-hu-gris-suave bg-white px-4 py-2 text-xs font-semibold text-hu-azul transition-colors hover:bg-gray-50 shadow-sm">
+        <a href="{{ route('inicio') }}" class="inline-flex items-center gap-2 rounded-xl border border-hu-gris-suave bg-white px-4 py-2 text-xs font-semibold text-hu-azul transition-colors hover:bg-gray-50 shadow-sm">
             <x-icono nombre="arrow_back" class="text-base" />
             Volver al panel
         </a>

@@ -42,6 +42,14 @@ return [
     'max_caracteres' => 500,
 
     /*
+     * Mensajes de voz enviados al asistente. Se mandan inline a Gemini para que
+     * entienda el audio directo sin guardar archivos en el servidor.
+     */
+    'max_audio_segundos' => 30,
+    'max_audio_bytes' => 1_500_000,
+    'audio_mimes' => ['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg', 'audio/wav'],
+
+    /*
      * Por usuario (o por paciente), no por IP: todos los pedidos vienen con
      * sesion. El techo real de gasto lo pone el free tier, que devuelve 429
      * en vez de facturar.

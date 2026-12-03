@@ -286,12 +286,11 @@ test.describe('Rol: Cirujano (perez)', () => {
     });
   });
 
-  // Bug detectado en análisis QA: CirujanoController::detalle() valida propiedad
-  // pero devuelve view('paneles.cirujano-detalle'), archivo que no existe en resources/views/paneles/.
-  test.fixme('7. [Bug conocido] /cirujano/cirugias/{idPropio} debería renderizar 200 sin lanzar 500 por vista faltante paneles.cirujano-detalle', async ({ page }) => {
+  test('7. /cirujano/cirugias/{idPropio} redirige al expediente con 200 sin lanzar error 500', async ({ page }) => {
     await loginStaff(page, 'perez', 'demo1234');
     const resp = await page.goto('/cirujano/cirugias/1');
     expect(resp.status()).toBe(200);
+    await expect(page).toHaveURL(/\/cirugias\/1$/);
   });
 
   // Detectado en análisis QA y corregido: las escrituras sobre /cirugias/{id} pasan por

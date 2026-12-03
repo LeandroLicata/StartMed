@@ -498,7 +498,13 @@ fails if a new write route is added outside the two route groups that apply it.
 `Usuario::rutaInicial()` decides where a user lands after login — panels differ per
 role, so sending everyone to `/dashboard` produced a 403 right after a correct login.
 `/` (route name `inicio`) resolves it; users with no role get the `sin-acceso` view
-instead of a bare 403.
+instead of a bare 403. Without a staff session, `/` shows `home`, the selector between
+the patient portal and the staff login. **It does not look at the patient's session, and
+cannot**: `SesionPorArea` picks the cookie by URL and `/` is staff, so the patient's
+session simply is not there (a test with `actingAs(..., 'paciente')` would pass anyway,
+because it skips cookies). A logged-in patient sees the home and «Ingresar como
+paciente» takes them to their portal, since `/portal/ingresar` redirects whoever already
+has a session.
 
 The `Paciente` role is still in the `Rol` catalog (and protected there) but **nothing reads
 it any more**: patients authenticate through the `paciente` guard, never through `Usuario`,
@@ -516,6 +522,7 @@ Server-rendered Blade — there is no React and no JSON API. The only app JavaSc
 |---|---|---|
 | `/dashboard` | Gestor de quirófano, Dirección médica | `dashboard` |
 | `/cirujano` | Cirujano | `paneles/cirujano` |
+| `/cirujano/agenda`, `/cirujano/historial` | Cirujano, **Anestesista** (surgeries where they are either titular) | `paneles/cirujano-agenda-*`, `paneles/cirujano-historial` |
 | `/anestesista` | Anestesista | `paneles/anestesista` |
 | `/direccion` | Dirección médica | `paneles/direccion` |
 | `/cirugias/{cirugia}` | any authenticated | `cirugias/show` |
@@ -804,8 +811,28 @@ decision; do not add data to the prompt without that decision.
   `auth:` guard and (staff) passes every `rol:` middleware via `tieneRol`. A guide path
   that is in no menu needs a label in `DestinosAsistente::ETIQUETAS`, and every path a
   role's guide names must be reachable by that role — `AsistenteDestinosTest` checks both
-  (it caught the anaesthetist guide pointing at `/cirujano/agenda`, which is `rol:Cirujano`).
+  (it caught the anaesthetist guide pointing at `/cirujano/agenda` back when that route was
+  `rol:Cirujano` only).
   The portal's top nav moved to `Navegacion::PORTAL` for the same single-source reason.
+- **Voice messages, staff and portal alike — a team decision, not an oversight.** The
+  widget records up to 30 s (`MediaRecorder`) and sends the audio base64 in the same POST;
+  the server sends it inline to Gemini (`inlineData`), so the key never reaches the
+  browser and nothing is written to disk. A voice identifies the person and a patient
+  speaking will say health details, and the free tier may train on it; the team chose to
+  offer it in the portal anyway, and the notice on top of each chat says Google
+  processes what is written or recorded. `AsistenteRequest` validates it server side
+  (`asistente.audio_mimes`, valid base64, `max_audio_bytes`): the 30 s cap is the
+  browser's only. The microphone needs a secure context (HTTPS or `localhost`), so it
+  does not work on `http://startmed.test`. Read-aloud is the browser's `speechSynthesis`
+  and sends nothing anywhere.
+- **The history keeps what was said, not «Mensaje de voz».** The model is asked to open
+  its answer with `[[transcripcion: …]]`; `Transcripcion::separar()` peels it off before
+  the stream opens and the controller sends it in the `X-Asistente-Transcripcion` header
+  (URL-encoded), capped at `max_caracteres` so it validates when it travels back as a user
+  turn. The widget puts it in the bubble and in the history, so a follow-up question has
+  context without resending audio. If the model skips the marker nothing breaks: no
+  header, the whole text is the answer and the history keeps the label. Reading that
+  first part consumes the provider's stream, so a cut there still gets a 502/503.
 
 `php artisan asistente:evaluar` runs `tests/Asistente/evals.json` against the real model
 (grounding, no invented features, no clinical advice, no echoed DNI, prompt injection).
@@ -813,13 +840,6 @@ It is not PHPUnit because it hits the network; `AsistenteTest` only checks that 
 assertions really pass and fail against a fixed answer.
 
 ### Known gaps — do not assume these work
-
-- **The anaesthetist's «Agenda» and «Historial de cirugías» menu items lead to a 403.**
-  `Navegacion::SECCIONES` shows them to `Cirujano` and `Anestesista`, but the routes
-  (`cirujano.agenda`, `cirujano.historial`) are `rol:Cirujano` and `CirujanoController`
-  filters by `idPersonalCirujano` only. Either implement an anaesthetist agenda or drop
-  the role from those items — a team decision; the assistant's guide says it is not
-  available yet.
 
 - **No suspension reason.** `CirugiaEstado` records *that* a surgery was suspended, not
   *why*, so the Dirección panel cannot break suspensions down by cause.

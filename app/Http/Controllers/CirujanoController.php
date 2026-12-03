@@ -6,6 +6,8 @@ use App\Models\Cirugia;
 use App\Models\TipoCirugia;
 use App\Support\Paginador;
 use App\Support\ResumenCirugia;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -92,9 +94,10 @@ class CirujanoController extends Controller
         $personal = $request->user()->personal;
         abort_if($personal === null, 403, 'Tu usuario no tiene un legajo asociado.');
 
-        $historial = Cirugia::query()
-            ->with(ResumenCirugia::RELACIONES)
-            ->where('idPersonalCirujano', $personal->idPersonal)
+        $historial = $this->filtrarPorProfesional(
+            Cirugia::query()->with(ResumenCirugia::RELACIONES),
+            $personal->idPersonal,
+        )
             ->whereNotNull('fechaHoraCirugia')
             ->orderByDesc('fechaHoraCirugia')
             ->paginate(10);
@@ -107,18 +110,13 @@ class CirujanoController extends Controller
         ]);
     }
 
-    public function detalle(Request $request, Cirugia $cirugia): View
+    public function detalle(Request $request, Cirugia $cirugia): RedirectResponse
     {
         $personal = $request->user()->personal;
         abort_if($personal === null, 403, 'Tu usuario no tiene un legajo asociado.');
         abort_unless($cirugia->idPersonalCirujano === $personal->idPersonal, 403, 'No tienes permisos para ver esta cirugia.');
 
-        $cirugia->load(ResumenCirugia::RELACIONES);
-
-        return view('paneles.cirujano-detalle', [
-            'personal' => $personal,
-            'cirugia' => new ResumenCirugia($cirugia),
-        ]);
+        return redirect()->route('cirugias.show', $cirugia);
     }
 
     public function agenda(Request $request): View
@@ -135,9 +133,10 @@ class CirujanoController extends Controller
 
         $fecha = Carbon::parse($fecha);
 
-        $cirugias = Cirugia::query()
-            ->with(ResumenCirugia::RELACIONES)
-            ->where('idPersonalCirujano', $personal->idPersonal)
+        $cirugias = $this->filtrarPorProfesional(
+            Cirugia::query()->with(ResumenCirugia::RELACIONES),
+            $personal->idPersonal,
+        )
             ->whereBetween('fechaHoraCirugia', [$fecha->copy()->startOfDay(), $fecha->copy()->endOfDay()])
             ->orderBy('fechaHoraCirugia')
             ->get()
@@ -262,12 +261,21 @@ class CirujanoController extends Controller
     /** @return Collection<int, ResumenCirugia> */
     private function cirugiasDelCirujanoEnRango(int $idPersonal, Carbon $desde, Carbon $hasta): Collection
     {
-        return Cirugia::query()
-            ->with(ResumenCirugia::RELACIONES)
-            ->where('idPersonalCirujano', $idPersonal)
+        return $this->filtrarPorProfesional(
+            Cirugia::query()->with(ResumenCirugia::RELACIONES),
+            $idPersonal,
+        )
             ->whereBetween('fechaHoraCirugia', [$desde->copy()->startOfDay(), $hasta->copy()->endOfDay()])
             ->orderBy('fechaHoraCirugia')
             ->get()
             ->map(fn (Cirugia $c) => new ResumenCirugia($c));
+    }
+
+    private function filtrarPorProfesional(Builder $query, int $idPersonal): Builder
+    {
+        return $query->where(fn (Builder $q) => $q
+            ->where('idPersonalCirujano', $idPersonal)
+            ->orWhere('idPersonalAnestesista', $idPersonal)
+        );
     }
 }

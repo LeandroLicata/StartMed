@@ -340,8 +340,10 @@
                     <x-slot:acciones>
                         <div class="flex gap-2">
                             <x-boton variante="fantasma" icono="history" class="!px-2 !py-1 !text-xs" onclick="document.getElementById('modal-historial-personal').showModal()">Historial</x-boton>
-                            <x-boton variante="fantasma" icono="swap_horiz" class="!px-2 !py-1 !text-xs" onclick="abrirModalReasignar('Cirujano')">Cirujano</x-boton>
-                            <x-boton variante="fantasma" icono="swap_horiz" class="!px-2 !py-1 !text-xs" onclick="abrirModalReasignar('Anestesista')">Anestesista</x-boton>
+                            @if (auth()->user()->tieneRol('Gestor de quirófano'))
+                                <x-boton variante="fantasma" icono="swap_horiz" class="!px-2 !py-1 !text-xs" onclick="abrirModalReasignar('Cirujano')">Cirujano</x-boton>
+                                <x-boton variante="fantasma" icono="swap_horiz" class="!px-2 !py-1 !text-xs" onclick="abrirModalReasignar('Anestesista')">Anestesista</x-boton>
+                            @endif
                         </div>
                     </x-slot:acciones>
                 @endif

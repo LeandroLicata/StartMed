@@ -30,11 +30,21 @@ class AsistenteRequest extends FormRequest
      */
     public function rules(): array
     {
+        $tieneAudio = $this->filled('audio');
+
         return [
-            'mensajes' => ['required', 'array', 'min:1', 'max:'.config('asistente.max_mensajes')],
+            'mensajes' => [
+                $tieneAudio ? 'present' : 'required',
+                'array',
+                $tieneAudio ? 'min:0' : 'min:1',
+                'max:'.config('asistente.max_mensajes'),
+            ],
             'mensajes.*' => ['required', 'array:rol,texto'],
             'mensajes.*.rol' => ['required', Rule::in(['usuario', 'asistente'])],
             'mensajes.*.texto' => ['required', 'string', 'max:'.self::MAX_CARACTERES_RESPUESTA],
+            'audio' => ['nullable', 'array:mime_type,datos'],
+            'audio.mime_type' => ['required_with:audio', 'string', 'max:100'],
+            'audio.datos' => ['required_with:audio', 'string'],
         ];
     }
 
@@ -48,12 +58,18 @@ class AsistenteRequest extends FormRequest
                 return;
             }
 
-            $mensajes = $this->input('mensajes');
+            $mensajes = $this->input('mensajes', []);
+            $tieneAudio = is_array($this->input('audio'));
 
-            // La conversacion arranca y termina en el usuario: lo ultimo es la
-            // pregunta que hay que responder.
-            if (head($mensajes)['rol'] !== 'usuario' || last($mensajes)['rol'] !== 'usuario') {
-                $validator->errors()->add('mensajes', 'La conversación tiene que empezar y terminar con un mensaje tuyo.');
+            // Sin audio, la conversacion arranca y termina en el usuario. Con
+            // audio, el turno actual es el propio audio: el historial puede
+            // estar vacio o arrancar en un mensaje previo del usuario.
+            if (! $tieneAudio) {
+                if (head($mensajes)['rol'] !== 'usuario' || last($mensajes)['rol'] !== 'usuario') {
+                    $validator->errors()->add('mensajes', 'La conversación tiene que empezar y terminar con un mensaje tuyo.');
+                }
+            } elseif ($mensajes !== [] && head($mensajes)['rol'] !== 'usuario') {
+                $validator->errors()->add('mensajes', 'La conversación tiene que empezar con un mensaje tuyo.');
             }
 
             $maximo = (int) config('asistente.max_caracteres');
@@ -61,6 +77,23 @@ class AsistenteRequest extends FormRequest
             foreach ($mensajes as $i => $mensaje) {
                 if ($mensaje['rol'] === 'usuario' && mb_strlen($mensaje['texto']) > $maximo) {
                     $validator->errors()->add("mensajes.$i.texto", "Cada mensaje puede tener hasta $maximo caracteres.");
+                }
+            }
+
+            if ($tieneAudio) {
+                $mime = $this->normalizarMime((string) $this->input('audio.mime_type'));
+                $permitidos = (array) config('asistente.audio_mimes', []);
+
+                if (! in_array($mime, $permitidos, true)) {
+                    $validator->errors()->add('audio.mime_type', 'Formato de audio no soportado.');
+                }
+
+                $decodificado = base64_decode((string) $this->input('audio.datos'), true);
+
+                if ($decodificado === false || $decodificado === '') {
+                    $validator->errors()->add('audio.datos', 'El audio enviado no es válido.');
+                } elseif (strlen($decodificado) > (int) config('asistente.max_audio_bytes')) {
+                    $validator->errors()->add('audio.datos', 'El audio es demasiado largo.');
                 }
             }
         }];
@@ -75,6 +108,9 @@ class AsistenteRequest extends FormRequest
             'mensajes' => 'conversación',
             'mensajes.*.rol' => 'rol',
             'mensajes.*.texto' => 'mensaje',
+            'audio' => 'audio',
+            'audio.mime_type' => 'formato de audio',
+            'audio.datos' => 'contenido del audio',
         ];
     }
 
@@ -85,7 +121,29 @@ class AsistenteRequest extends FormRequest
     {
         return array_map(
             fn (array $mensaje) => ['rol' => $mensaje['rol'], 'texto' => $mensaje['texto']],
-            array_values($this->validated('mensajes')),
+            array_values($this->validated('mensajes', [])),
         );
+    }
+
+    /**
+     * @return array{mime_type: string, datos: string}|null
+     */
+    public function audio(): ?array
+    {
+        $audio = $this->validated('audio');
+
+        if (! is_array($audio)) {
+            return null;
+        }
+
+        return [
+            'mime_type' => $this->normalizarMime($audio['mime_type']),
+            'datos' => $audio['datos'],
+        ];
+    }
+
+    private function normalizarMime(string $mime): string
+    {
+        return strtolower(trim(explode(';', $mime, 2)[0]));
     }
 }
