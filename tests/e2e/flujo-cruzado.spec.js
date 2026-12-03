@@ -113,8 +113,13 @@ test.describe('Flujo cruzado Paciente → Anestesista', () => {
       await pageAnestesista.reload();
       expect(await leerMetrica(pageAnestesista, 'Cuestionarios recibidos')).toBe(cuestionariosAntes + 1);
 
-      // Abrir la pestaña de evaluación de esa cirugía y verificar las respuestas del paciente
+      // Abrir la pestaña de evaluación de esa cirugía y verificar las respuestas del paciente.
+      // La bandeja pagina de a 10 por fecha y esta cirugía es de las más lejanas: según
+      // cuántas tenga Ramos en la demo, cae en la primera página o en otra.
       const linkEvaluacion = pageAnestesista.locator(`a[href$="/cirugias/${cirugiaId}?tab=evaluacion"]`);
+      for (let pagina = 2; pagina <= 10 && (await linkEvaluacion.count()) === 0; pagina++) {
+        await pageAnestesista.goto(`/anestesista?page=${pagina}`);
+      }
       await expect(linkEvaluacion).toBeVisible();
       await linkEvaluacion.click();
 
