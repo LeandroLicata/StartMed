@@ -37,7 +37,11 @@ export async function loginStaff(page, nombreUsuario, password) {
   if (sesionesStaff.has(clave)) {
     await page.context().addCookies(sesionesStaff.get(clave));
     await page.goto('/');
-    if (!/\/login$/.test(page.url())) {
+    // Con sesión, `/` redirige al panel del rol. Sin ella muestra el home (antes
+    // mandaba a /login): quedarse en `/` también es una cookie vencida, por ejemplo
+    // la de un test que cerró sesión o la del archivo de una corrida anterior.
+    const ruta = new URL(page.url()).pathname;
+    if (ruta !== '/' && ruta !== '/login') {
       return;
     }
     sesionesStaff.delete(clave);
