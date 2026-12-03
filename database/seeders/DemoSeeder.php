@@ -213,13 +213,21 @@ class DemoSeeder extends Seeder
             // --- Cirugías programadas de las próximas dos semanas ---
             // Pacientes nuevos para que la agenda, el tablero y los paneles
             // tengan más casos y más variedad de estados.
+            //
+            // Ninguna cae entre los días 10 y 15: CrearCirugiaTest siembra esta
+            // demo y reserva quirófanos esos días, así que un caso ahí le quita
+            // el lugar. Y sin hora de fin la app supone 2 h por cirugía: estos
+            // casos dejan esa distancia entre dos del mismo cirujano o
+            // anestesista, para que la agenda no muestre a nadie en dos
+            // quirófanos a la vez.
             [
                 'paciente' => ['Sosa', 'Marta', '25331908', 'F', '1972-04-11', 'A-'],
                 'tipo' => 'Colecistectomía laparoscópica',
                 'cirujano' => 'lopez',
                 'anestesista' => 'ramos',
                 'quirofano' => 4,
-                'cuando' => $hoy->copy()->addDay()->setTime(8, 0),
+                // A las 11: López y Ramos tienen a María de 9 a 11 en el Q1.
+                'cuando' => $hoy->copy()->addDay()->setTime(11, 0),
                 'plan' => 'SMG 20',
                 'estado' => 'Asistencia de paciente confirmada',
                 'implante' => false,
